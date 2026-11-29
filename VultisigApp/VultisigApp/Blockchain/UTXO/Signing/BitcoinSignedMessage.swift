@@ -19,11 +19,11 @@ enum BitcoinSignedMessageError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .messageTooLong(let length):
-            return "Bitcoin signed message too long: \(length) bytes"
+            return String(format: "bitcoinMessageErrorTooLong".localized, String(length))
         case .invalidRecoveryID(let value):
-            return "Invalid Bitcoin message signature recovery ID: \(value)"
+            return String(format: "bitcoinMessageErrorInvalidRecoveryId".localized, value)
         case .invalidScalar:
-            return "Invalid Bitcoin message signature scalar"
+            return "bitcoinMessageErrorInvalidSignature".localized
         }
     }
 }

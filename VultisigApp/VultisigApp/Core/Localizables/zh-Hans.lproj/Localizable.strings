@@ -148,6 +148,9 @@
 "belowExistentialDepositError" = "此次转账后您账户中的余额将低于最低留存额（生存性存款），网络将拒绝该交易。请减少金额，使账户至少保留最低余额。";
 "biometricsFastSigning" = "生物识别快速签名";
 "biometricUnlockTitle" = "生物识别解锁";
+"bitcoinMessageErrorInvalidRecoveryId" = "比特币消息签名恢复 ID 无效：%@";
+"bitcoinMessageErrorInvalidSignature" = "比特币消息签名无效";
+"bitcoinMessageErrorTooLong" = "比特币签名消息过长：%@ 字节";
 "bond" = "绑定";
 "Bond" = "绑定";
 "bondableAssetsLoadFailed" = "无法加载您可绑定的 LP 仓位。请检查网络连接后重试。";
@@ -1249,6 +1252,7 @@
 "qbtcClaimErrorInvalidBtcPublicKey" = "保险库 BTC 币上的 Bitcoin 公钥无效。";
 "qbtcClaimErrorProofHashMismatch" = "证明服务返回的哈希与本地计算不匹配;正在中止认领。";
 "qbtcClaimErrorSignatureMissing" = "MPC 会话已完成,但未为 %@ 生成签名";
+"qbtcClaimErrorUnsupportedAddressType" = "QBTC 领取仅支持 P2PKH 和 P2WPKH 比特币地址，不支持 %@";
 "qbtcClaimFailedToLoadTitle" = "无法加载认领数据";
 "qbtcClaimHeroTitle" = "可领取的 QBTC";
 "qbtcClaimLoading" = "正在检查认领资格…";

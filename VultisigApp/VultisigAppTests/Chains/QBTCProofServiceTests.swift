@@ -162,6 +162,31 @@ final class QBTCProofServiceTests: XCTestCase {
         }
     }
 
+    func testValidateRejectsUtxoEchoOfOtherTransactions() {
+        let response = ClaimProofResponse(
+            utxos: [ClaimProofResponseUtxo(txid: String(repeating: "bb", count: 32))],
+            txHash: Self.txHash
+        )
+        XCTAssertThrowsError(try response.validate(against: Self.makeRequest())) { error in
+            XCTAssertEqual(error as? ClaimProofResponseError, .mismatch)
+        }
+    }
+
+    func testValidateAcceptsUtxoEchoInAnyCaseAndOrder() throws {
+        let utxos = [
+            ClaimableUtxo(txid: String(repeating: "aa", count: 32), vout: 0, amount: 1, blockHeight: nil),
+            ClaimableUtxo(txid: String(repeating: "bb", count: 32), vout: 1, amount: 2, blockHeight: nil)
+        ]
+        let response = ClaimProofResponse(
+            utxos: [
+                ClaimProofResponseUtxo(txid: String(repeating: "BB", count: 32)),
+                ClaimProofResponseUtxo(txid: String(repeating: "aa", count: 32))
+            ],
+            txHash: Self.txHash
+        )
+        XCTAssertEqual(try response.validate(against: Self.makeRequest(utxos: utxos)), Self.txHash)
+    }
+
     func testValidateRejectsMissingOrMalformedTxHash() {
         let txHashes: [String?] = [nil, "", "zz", String(repeating: "e", count: 63)]
         for txHash in txHashes {

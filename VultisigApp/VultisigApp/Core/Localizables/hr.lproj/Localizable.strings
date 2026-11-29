@@ -148,6 +148,9 @@
 "belowExistentialDepositError" = "Ovaj prijenos ostavio bi manje od minimalnog stanja (egzistencijalni depozit) na vašem računu, pa bi ga mreža odbila. Smanjite iznos tako da na računu ostane barem minimalno stanje.";
 "biometricsFastSigning" = "Brzo potpisivanje biometrijom";
 "biometricUnlockTitle" = "Biometrijsko otključavanje";
+"bitcoinMessageErrorInvalidRecoveryId" = "Nevažeći ID oporavka potpisa Bitcoin poruke: %@";
+"bitcoinMessageErrorInvalidSignature" = "Nevažeći potpis Bitcoin poruke";
+"bitcoinMessageErrorTooLong" = "Potpisana Bitcoin poruka je preduga: %@ bajtova";
 "bond" = "Veži";
 "Bond" = "Bond";
 "bondableAssetsLoadFailed" = "Nije moguće učitati vaše LP pozicije koje se mogu bondati. Provjerite vezu i pokušajte ponovo.";
@@ -1249,6 +1252,7 @@
 "qbtcClaimErrorInvalidBtcPublicKey" = "Nevažeći Bitcoin javni ključ za BTC u trezoru.";
 "qbtcClaimErrorProofHashMismatch" = "Proof servis vratio je hasheve koji ne odgovaraju lokalnom izračunu; prekidam zahtjev.";
 "qbtcClaimErrorSignatureMissing" = "MPC sesija završila je bez generiranja potpisa za %@";
+"qbtcClaimErrorUnsupportedAddressType" = "QBTC zahtjevi podržavaju samo P2PKH i P2WPKH Bitcoin adrese, ne %@";
 "qbtcClaimFailedToLoadTitle" = "Nije moguće učitati podatke za zahtjev";
 "qbtcClaimHeroTitle" = "QBTC za preuzimanje";
 "qbtcClaimLoading" = "Provjera prava na zahtjev…";

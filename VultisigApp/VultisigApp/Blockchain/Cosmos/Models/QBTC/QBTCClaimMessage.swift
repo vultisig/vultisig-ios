@@ -16,7 +16,7 @@ enum QBTCClaimMessageError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .unsupportedAddressType(let address):
-            return "QBTC claims support P2PKH and P2WPKH addresses only, got \(address)"
+            return String(format: "qbtcClaimErrorUnsupportedAddressType".localized, address)
         }
     }
 }

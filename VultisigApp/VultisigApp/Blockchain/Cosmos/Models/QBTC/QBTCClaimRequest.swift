@@ -148,6 +148,13 @@ extension ClaimProofResponse {
         guard echoes.allSatisfy({ $0.echoed == nil || $0.echoed == $0.expected }) else {
             throw ClaimProofResponseError.mismatch
         }
+        // The echo drops `vout`, so compare the set of transactions spent.
+        if let utxos {
+            let echoedTxids = Set(utxos.map { $0.txid.lowercased() })
+            guard echoedTxids == Set(request.utxos.map { $0.txid.lowercased() }) else {
+                throw ClaimProofResponseError.mismatch
+            }
+        }
         guard let txHash, txHash.utf8.count == 64, BitcoinSignedMessage.isASCIIHex(txHash) else {
             throw ClaimProofResponseError.invalidTxHash
         }

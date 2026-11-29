@@ -148,6 +148,9 @@
 "belowExistentialDepositError" = "이 전송은 계정에 최소 잔액(존재 보증금)보다 적은 금액을 남기게 되어 네트워크에서 거부됩니다. 계정에 최소 잔액이 남도록 금액을 줄이세요.";
 "biometricsFastSigning" = "생체인식 빠른 서명";
 "biometricUnlockTitle" = "생체 인식 잠금 해제";
+"bitcoinMessageErrorInvalidRecoveryId" = "유효하지 않은 비트코인 메시지 서명 복구 ID: %@";
+"bitcoinMessageErrorInvalidSignature" = "유효하지 않은 비트코인 메시지 서명";
+"bitcoinMessageErrorTooLong" = "서명된 비트코인 메시지가 너무 깁니다: %@바이트";
 "bond" = "본드";
 "Bond" = "본드";
 "bondableAssetsLoadFailed" = "본딩 가능한 LP 포지션을 불러올 수 없습니다. 연결을 확인한 후 다시 시도하세요.";
@@ -1249,6 +1252,7 @@
 "qbtcClaimErrorInvalidBtcPublicKey" = "vault의 BTC 코인에 잘못된 Bitcoin 공개 키가 있습니다.";
 "qbtcClaimErrorProofHashMismatch" = "프루프 서비스가 로컬 계산과 일치하지 않는 해시를 반환했습니다; 청구를 중단합니다.";
 "qbtcClaimErrorSignatureMissing" = "MPC 세션이 %@에 대한 서명을 생성하지 못한 채 완료되었습니다";
+"qbtcClaimErrorUnsupportedAddressType" = "QBTC 클레임은 P2PKH 및 P2WPKH 비트코인 주소만 지원합니다. 지원되지 않는 주소: %@";
 "qbtcClaimFailedToLoadTitle" = "청구 데이터를 불러오지 못함";
 "qbtcClaimHeroTitle" = "청구 가능한 QBTC";
 "qbtcClaimLoading" = "청구 자격 확인 중…";
