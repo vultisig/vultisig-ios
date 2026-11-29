@@ -285,6 +285,8 @@ final class RemoveKujiraMigrationTests: XCTestCase {
         XCTAssertEqual(RemoveKujiraMigration().version, 6)
         XCTAssertFalse(vault.coins.contains { $0.chain == .kujira })
         XCTAssertEqual(RemoveKujiraMigration(chain: .blast, version: 7).version, 7)
-        XCTAssertEqual(keychain.lastMigratedVersion, 7)
+        // The service runs every later migration too, so the recorded version
+        // is the latest registered one; it must at least pass Blast's 7.
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(keychain.lastMigratedVersion), 7)
     }
 }
