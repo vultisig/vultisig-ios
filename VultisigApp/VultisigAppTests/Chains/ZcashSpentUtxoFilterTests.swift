@@ -57,6 +57,12 @@ final class ZcashSpentUtxoFilterTests: XCTestCase {
         XCTAssertEqual(try ZcashService.unspent(in: batch, replies: replies), [outPoint(Self.unspentHash)])
     }
 
+    func testReplyWithoutResultOrErrorThrowsInsteadOfReadingSpent() {
+        XCTAssertThrowsError(try decodeReplies("""
+        [{"id":0}]
+        """))
+    }
+
     func testRpcErrorThrows() throws {
         let replies = try decodeReplies("""
         [{"id":0,"result":null,"error":{"code":-8,"message":"bad txid"}}]

@@ -47,12 +47,30 @@ struct ZcashTxOutRequest: Encodable {
     }
 }
 
-/// One reply in a `gettxout` batch. A `null` result with no error means the
-/// output is spent or never existed.
+/// One reply in a `gettxout` batch. An explicit `null` result with no error
+/// means the output is spent or never existed; a reply with neither `result`
+/// nor `error` fails to decode instead of reading as spent.
 struct ZcashTxOutReply: Decodable {
     let id: Int?
     let result: ZcashTxOut?
     let error: ZcashRpcError?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, result, error
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(Int.self, forKey: .id)
+        error = try container.decodeIfPresent(ZcashRpcError.self, forKey: .error)
+        guard error != nil || container.contains(.result) else {
+            throw DecodingError.keyNotFound(
+                CodingKeys.result,
+                .init(codingPath: container.codingPath, debugDescription: "gettxout reply has neither result nor error")
+            )
+        }
+        result = try container.decodeIfPresent(ZcashTxOut.self, forKey: .result)
+    }
 }
 
 /// An unspent output. `value` is required only so a non-object result
