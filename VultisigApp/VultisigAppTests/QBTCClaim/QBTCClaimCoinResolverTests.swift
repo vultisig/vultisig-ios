@@ -5,7 +5,7 @@
 //  Mirrors Android's `ResolveQbtcClaimCoinsUseCaseTest` (#4679): an
 //  enabled native coin is used as-is, a missing one is derived in-memory
 //  from the vault's keys, and only a genuine derivation failure (a
-//  non-quantum vault lacking the MLDSA-44 key) throws.
+//  non-quantum vault lacking the ML-DSA-65 key) throws.
 //
 
 @testable import VultisigApp
@@ -17,7 +17,7 @@ final class QBTCClaimCoinResolverTests: XCTestCase {
     /// Valid keys that derive a Bitcoin (ECDSA) address via WalletCore.
     private static let pubKeyECDSA = "023e4b76861289ad4528b33c2fd21b3a5160cd37b3294234914e21efb6ed4a452b"
     private static let hexChainCode = "c9b189a8232b872b8d9ccd867d0db316dd10f56e729c310fe072adf5fd204ae7"
-    /// A non-empty hex string standing in for the ML-DSA-44 public key —
+    /// A non-empty hex string standing in for the ML-DSA-65 public key —
     /// QBTC address derivation hashes the raw bytes, so any valid hex works.
     private static let publicKeyMLDSA44 = String(repeating: "ab", count: 1312)
 
@@ -85,7 +85,7 @@ final class QBTCClaimCoinResolverTests: XCTestCase {
         XCTAssertTrue(qbtc.address.hasPrefix("qbtc"))
     }
 
-    /// A non-quantum vault (no MLDSA-44 key) can't derive the QBTC
+    /// A non-quantum vault (no ML-DSA-65 key) can't derive the QBTC
     /// account — the only genuine failure — and throws `derivationFailed`.
     func testThrowsWhenMLDSAKeyMissing() {
         let vault = Vault(name: "v")

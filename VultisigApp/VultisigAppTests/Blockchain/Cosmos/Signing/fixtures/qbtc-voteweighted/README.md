@@ -14,12 +14,12 @@ than a self-referential lock on iOS's own hand-rolled encoder.
 |-----------|---------|
 | `MsgVoteWeighted` | `cosmjs-types/cosmos/gov/v1beta1/tx` |
 | `TxBody` / `AuthInfo` / `Fee` / `SignerInfo` / `ModeInfo` / `SignDoc` / `TxRaw` | `cosmjs-types/cosmos/tx/v1beta1/tx` |
-| signer public-key `Any` | `cosmjs-types/google/protobuf/any` (the inner `/cosmos.crypto.mldsa.PubKey` value — proto field 1 = 1312 bytes — is encoded by hand, since cosmjs has no codec for this post-quantum key type) |
+| signer public-key `Any` | `cosmjs-types/google/protobuf/any` (the inner `/cosmos.crypto.mldsa65.PubKey` value — proto field 1 = 1952 bytes — is encoded by hand, since cosmjs has no codec for this post-quantum key type) |
 
 Semantic inputs are documented at the top of `generate.mjs` and mirror the
 fixture: proposal 42, voter `qbtc1voter0…`, YES=0.7 / ABSTAIN=0.3 (18-dec
-LegacyDec), ML-DSA-44 pubkey `0xAB × 1312`, chain `qbtc`,
-account 100, sequence 7, fee `800 qbtc`, gas 300000, SIGN_MODE_DIRECT, fake
+LegacyDec), ML-DSA-65 pubkey `0xAB × 1952`, chain `qbtc`,
+account 100, sequence 7, fee `800 qbtc`, gas 300000, QBTC sign mode 1000, fake
 signature `deadbeef01020304`.
 
 Two findings worth recording (verified by decoding the prior fixture bytes):

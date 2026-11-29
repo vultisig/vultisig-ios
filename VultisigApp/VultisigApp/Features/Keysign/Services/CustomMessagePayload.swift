@@ -37,14 +37,13 @@ struct CustomMessagePayload: Codable, Hashable {
     /// same digest.
     var dappMetadata: DAppMetadata? = nil
 
-    var keysignMessages: [String] {
-        let data: Data
+    /// The payload's bytes: hex when `0x`-prefixed, UTF-8 text otherwise.
+    private var messageBytes: Data {
+        message.starts(with: "0x") ? Data(hex: message) : Data(message.utf8)
+    }
 
-        if message.starts(with: "0x") {
-            data = Data(hex: message)
-        } else {
-            data = Data(message.utf8)
-        }
+    var keysignMessages: [String] {
+        let data = messageBytes
 
         if chain.lowercased() == "cardano" {
             // CIP-30 dApp signing (signTx / signData) — the Windows extension
@@ -68,6 +67,14 @@ struct CustomMessagePayload: Codable, Hashable {
             // payload into the keccak/EIP-712 path.
             let digest = Data(Hash.sha512(data: data).prefix(32))
             return [digest.hexString]
+        } else if isBitcoin {
+            // BIP-137 dApp `signMessage`: the extension ships the full
+            // `Bitcoin Signed Message:\n` envelope, and the signed digest is
+            // its double SHA-256. Mirrors the `utxo` branch of
+            // getCustomMessageHex.ts in vultisig-windows. Placed before the
+            // method branches, like Cardano, so a misrouted method can't pull
+            // a Bitcoin payload into the keccak path.
+            return [BitcoinSignedMessage.doubleSHA256(data).hexString]
         } else if method == "eth_signTypedData_v4" {
             // Handle eth_signTypedData_v4 (EIP-712)
             return keysignMessagesForTypedData()
@@ -116,8 +123,12 @@ struct CustomMessagePayload: Codable, Hashable {
     /// What the confirm screen shows, so it matches the chain actually used for signing.
     var displayChainName: String { lenientChain.name }
 
-    /// Chains outside the signing allow-list (EVM, Cosmos, Solana, Sui, TON, Tron, Polkadot/Bittensor,
-    /// Cardano, Ripple) are refused; mirrors `isSignableCustomMessage` in vultisig-windows.
+    /// Chains outside the signing allow-list (EVM, Cosmos, Bitcoin, Solana, Sui, TON, Tron,
+    /// Polkadot/Bittensor, Cardano, Ripple) are refused; mirrors `isSignableCustomMessage` in
+    /// vultisig-windows.
+    ///
+    /// Bitcoin is signed only when the payload is exactly one BIP-137 envelope: its digest
+    /// then carries the message-signing domain, so it can never be a transaction sighash.
     ///
     /// EVM custom messages are signed as keccak256 of the raw bytes, which only has a
     /// message-signing domain for an EIP-191 envelope or EIP-712 typed data. Everything
@@ -129,6 +140,11 @@ struct CustomMessagePayload: Codable, Hashable {
         case .EVM:
             break
         case .Cosmos, .THORChain, .Solana, .Sui, .Ton, .Tron, .Polkadot, .Cardano, .Ripple:
+            return
+        case .UTXO where resolved == .bitcoin:
+            guard BitcoinSignedMessage.unwrap(messageBytes) != nil else {
+                throw CustomMessagePayloadError.unsupportedChain(resolved.name)
+            }
             return
         case .UTXO, .Near:
             // No message-signing domain: a 32-byte "message" could be a transaction sighash.
@@ -145,7 +161,7 @@ struct CustomMessagePayload: Codable, Hashable {
     /// The user's message inside `\x19Ethereum Signed Message:\n`, a decimal length, then exactly
     /// that many bytes; nil when the payload is not such an envelope.
     var eip191Body: Data? {
-        let bytes = [UInt8](message.starts(with: "0x") ? Data(hex: message) : Data(message.utf8))
+        let bytes = [UInt8](messageBytes)
         let prefix = [UInt8]("\u{19}Ethereum Signed Message:\n".utf8)
         guard bytes.starts(with: prefix) else { return nil }
         let rest = bytes.dropFirst(prefix.count)
@@ -162,6 +178,11 @@ struct CustomMessagePayload: Codable, Hashable {
             }
         }
         return nil
+    }
+
+    /// Whether `chain` names Bitcoin, whose custom messages are BIP-137 envelopes.
+    private var isBitcoin: Bool {
+        chain.caseInsensitiveCompare(Chain.bitcoin.name) == .orderedSame
     }
 
     /// Whether `chain` is a Cosmos-family chain (Cosmos SDK or THORChain/Maya),

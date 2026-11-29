@@ -130,25 +130,23 @@ class KeysignDiscoveryViewModel: ObservableObject {
             if keysignPayload.isQbtcClaim {
                 // QBTC claim flow uses a non-standard payload (skipBroadcast,
                 // empty utxos, zero amount) — the BTC ECDSA message hash is
-                // derived from `QBTCClaimHashes` by the orchestrator and the
-                // peer driver, not from a built BTC transaction. Compute it
-                // here so the standard "no messages" guard below passes and
-                // both devices share the same hash. The claimer's QBTC
-                // address comes from this device's own vault.
+                // the BIP-137 claim digest (`QBTCClaimMessage`) computed by
+                // the orchestrator and the peer driver, not from a built BTC
+                // transaction. Compute it here so the standard "no messages"
+                // guard below passes and both devices share the same hash.
+                // The claimer's QBTC address comes from this device's own vault.
                 let btcCoin = keysignPayload.coin
                 // Resolve QBTC from this device's own vault, deriving it
                 // in-memory when the chain isn't enabled so both devices
                 // share the same claimer address (and thus the same hash).
-                if let qbtcCoin = try? QBTCClaimCoinResolver().resolve(vault: vault, chain: .qbtc),
-                   let compressedPubkey = Data(hexString: btcCoin.hexPublicKey) {
+                if let qbtcCoin = try? QBTCClaimCoinResolver().resolve(vault: vault, chain: .qbtc) {
                     do {
-                        let hashes = try QBTCClaimHashes.computeAll(
-                            btcAddress: btcCoin.address,
-                            compressedPubkey: compressedPubkey,
-                            qbtcAddress: qbtcCoin.address,
-                            chainId: QBTCClaimConfig.chainId
+                        let messageHash = try QBTCClaimMessage.digest(
+                            chainId: QBTCClaimConfig.chainId,
+                            bitcoinAddress: btcCoin.address,
+                            qbtcAddress: qbtcCoin.address
                         )
-                        self.keysignMessages = [hashes.messageHash.toHexString()]
+                        self.keysignMessages = [messageHash.toHexString()]
                         coin = btcCoin
                     } catch {
                         self.logger.error("Failed to compute QBTC claim hash: \(error)")
@@ -156,7 +154,7 @@ class KeysignDiscoveryViewModel: ObservableObject {
                         self.status = .FailToStart
                     }
                 } else {
-                    self.logger.error("BTC compressed public key malformed or vault missing QBTC coin")
+                    self.logger.error("Vault missing QBTC coin for claim")
                     self.errorMessage = "qbtcClaimErrorInvalidBtcPublicKey".localized
                     self.status = .FailToStart
                 }

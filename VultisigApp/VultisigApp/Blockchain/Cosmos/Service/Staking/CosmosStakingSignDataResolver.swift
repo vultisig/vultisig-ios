@@ -82,15 +82,16 @@ enum CosmosStakingSignDataResolver {
             sendTransaction: sendTransaction,
             chainSpecific: chainSpecific,
             pubKey: pubKey,
-            pubKeyTypeURL: CosmosStakingHelper.pubKeyTypeURL
+            pubKeyTypeURL: CosmosStakingHelper.pubKeyTypeURL,
+            signMode: CosmosStakingHelper.signModeDirect
         )
     }
 
-    /// QBTC variant. QBTC signs with ML-DSA (post-quantum), so its pubkey is
-    /// ~1312 bytes — the secp256k1 33-byte guard above would reject it. The
+    /// QBTC variant. QBTC signs with ML-DSA-65 (post-quantum), so its pubkey
+    /// is 1952 bytes — the secp256k1 33-byte guard above would reject it. The
     /// staking msg bodies are pubkey-agnostic, so the ONLY differences are
-    /// skipping that guard and stamping the ML-DSA pubkey type URL into
-    /// AuthInfo. The resulting `signDirect` bytes round-trip through the proto
+    /// skipping that guard and stamping the ML-DSA-65 pubkey type URL and
+    /// QBTC sign mode 1000 into AuthInfo. The resulting `signDirect` bytes round-trip through the proto
     /// so the peer device rebuilds the identical SignDoc hash; `QBTCHelper`
     /// consumes them directly instead of via WalletCore's secp256k1 compiler.
     static func resolveMLDSA(
@@ -104,7 +105,8 @@ enum CosmosStakingSignDataResolver {
             sendTransaction: sendTransaction,
             chainSpecific: chainSpecific,
             pubKey: pubKey,
-            pubKeyTypeURL: QBTCHelper.pubKeyTypeURL
+            pubKeyTypeURL: QBTCHelper.pubKeyTypeURL,
+            signMode: QBTCHelper.signMode
         )
     }
 
@@ -112,7 +114,8 @@ enum CosmosStakingSignDataResolver {
         sendTransaction: SendTransaction,
         chainSpecific: BlockChainSpecific,
         pubKey: Data,
-        pubKeyTypeURL: String
+        pubKeyTypeURL: String,
+        signMode: UInt64
     ) throws -> SignDirect {
         guard let payload = sendTransaction.cosmosStakingPayload else {
             throw Errors.missingPayloadField("cosmosStakingPayload")
@@ -154,7 +157,8 @@ enum CosmosStakingSignDataResolver {
             gasLimit: gasLimit,
             feeDenom: entry.feeDenom,
             feeAmount: feeAmount,
-            pubKeyTypeURL: pubKeyTypeURL
+            pubKeyTypeURL: pubKeyTypeURL,
+            signMode: signMode
         )
 
         logger.info(

@@ -18,7 +18,7 @@ final class QBTCClaimViewModelTests: XCTestCase {
     private static let hexChainCode = "c9b189a8232b872b8d9ccd867d0db316dd10f56e729c310fe072adf5fd204ae7"
 
     /// A DKLS vault (so `supportsQbtcClaim` is true) that is NOT
-    /// quantum-capable — it has no MLDSA-44 key, so QBTC can't be derived.
+    /// quantum-capable — it has no ML-DSA-65 key, so QBTC can't be derived.
     func testBlocksOnMissingQbtcCoinForNonQuantumVault() async {
         let vault = Vault(name: "v")
         vault.pubKeyECDSA = Self.pubKeyECDSA

@@ -8,9 +8,6 @@
 //
 
 import Foundation
-import OSLog
-
-private let logger = Log.qbtc.other
 
 /// One UTXO reference in the `/prove` request — `txid` + `vout` only,
 /// no amount (the chain doesn't need amount; that's BTC-side data for UI).
@@ -25,30 +22,25 @@ extension ClaimProofUtxoRef {
     }
 }
 
-/// Request body for `POST /prove`. The two ECDSA signature components
-/// are zero-padded on the left to fixed widths the prover circuit expects:
-/// `signature_r` to 24 bytes, `signature_s` to 32 bytes. Get this wrong
-/// and the proof silently fails — see `QBTCClaimConfig.proofServiceRBytes`.
+/// Request body for `POST /prove`. `signature` is the base64 65-byte BIP-137
+/// compact signature over `QBTCClaimMessage.digest`; `bitcoinAddress` is the
+/// P2PKH/P2WPKH address that message names, exactly as stored on the UTXOs.
 ///
 /// `broadcast` enables service-side submission of the resulting
 /// `MsgClaimWithProof` (qbtc proof-service PR #158): the service signs the
-/// cosmos tx with its own MLDSA-44 key, pays the fee, and returns `tx_hash`
-/// on the response. iOS no longer needs to run an MLDSA TSS round or build
-/// the cosmos `SignDoc` / `AuthInfo` / `TxRaw` envelope. Defaults to `true`;
-/// callers that need the old "proof only" mode can set it to `false`.
+/// cosmos tx with its own key, pays the fee, and returns `tx_hash` on the
+/// response. iOS never builds `MsgClaimWithProof` itself.
 struct ClaimProofRequest: Codable, Equatable {
-    let signatureR: String
-    let signatureS: String
-    let publicKey: String
+    let signature: String
+    let bitcoinAddress: String
     let utxos: [ClaimProofUtxoRef]
     let claimerAddress: String
     let chainId: String
     let broadcast: Bool
 
     enum CodingKeys: String, CodingKey {
-        case signatureR = "signature_r"
-        case signatureS = "signature_s"
-        case publicKey = "public_key"
+        case signature
+        case bitcoinAddress = "bitcoin_address"
         case utxos
         case claimerAddress = "claimer_address"
         case chainId = "chain_id"
@@ -57,84 +49,109 @@ struct ClaimProofRequest: Codable, Equatable {
 }
 
 extension ClaimProofRequest {
-    /// Constructs a request from raw signature components, padding them
-    /// to the widths the prover expects.
     init(
-        rHex: String,
-        sHex: String,
-        compressedPubkeyHex: String,
+        compactSignature: Data,
+        bitcoinAddress: String,
         utxos: [ClaimableUtxo],
         claimerAddress: String,
         chainId: String,
         broadcast: Bool = true
     ) {
         self.init(
-            signatureR: ClaimProofRequest.padSigHex(rHex, byteLength: QBTCClaimConfig.proofServiceRBytes),
-            signatureS: ClaimProofRequest.padSigHex(sHex, byteLength: QBTCClaimConfig.proofServiceSBytes),
-            publicKey: compressedPubkeyHex,
+            signature: compactSignature.base64EncodedString(),
+            bitcoinAddress: bitcoinAddress,
             utxos: utxos.map(ClaimProofUtxoRef.init),
             claimerAddress: claimerAddress,
             chainId: chainId,
             broadcast: broadcast
         )
     }
-
-    /// Zero-pads a hex string on the LEFT to a fixed byte width (1 byte = 2 hex chars).
-    ///
-    /// The `r` component on secp256k1 is 32 bytes (64 hex chars), but the prover circuit
-    /// declares a 24-byte width for `signature_r`. The prover treats the value as a
-    /// fixed-width integer, so the extra eight high bytes are interpreted as leading zeros
-    /// of a wider integer — sending the full 32-byte form is what `vultisig-windows` does
-    /// and what the proof service expects in practice. We pass the input through unchanged
-    /// when it exceeds the target rather than trying to slice it (which would corrupt a
-    /// real signature) and let the proof service decide. We log a warning so the case is
-    /// visible in Console.app if a failure ever traces back here.
-    static func padSigHex(_ hex: String, byteLength: Int) -> String {
-        let target = byteLength * 2
-        guard hex.count <= target else {
-            logger.warning("padSigHex: \(hex.count)-char hex exceeds target \(target) (byteLength=\(byteLength)); forwarding untruncated — matches vultisig-windows.")
-            return hex
-        }
-        let padded = hex.count < target
-            ? String(repeating: "0", count: target - hex.count) + hex
-            : hex
-        assert(padded.count == target, "padded sig must be \(target) hex chars, got \(padded.count)")
-        return padded
-    }
 }
 
-/// One UTXO entry as returned by `POST /prove` — `txid` only. The proof
-/// service strips `vout` on the way back; the caller already has it on the
-/// original `ClaimableUtxo` list, so this is just an echo for sanity-checking.
-/// A separate type from `ClaimProofUtxoRef` so request and response shapes
-/// don't drift.
+/// One UTXO entry as returned by `POST /prove`. Echo only; the caller already
+/// has the full `ClaimableUtxo` list.
 struct ClaimProofResponseUtxo: Codable, Equatable {
     let txid: String
 }
 
-/// Response from `POST /prove`. The hashes are returned for the caller
-/// to feed into `MsgClaimWithProof` — no recomputation required. `txHash`
-/// is populated only when the request set `broadcast: true` and the
-/// service-side submission succeeded (qbtc proof-service PR #158); a nil
-/// `txHash` on a `broadcast: true` request means the broadcast step
-/// failed and the service returned an error we should surface.
+/// Response from `POST /prove`. With `broadcast: true` the service may return
+/// only `tx_hash`; every other field is an echo of the signed claim and is
+/// checked against the request by `validate(against:)` when present.
 struct ClaimProofResponse: Codable, Equatable {
-    let proof: String
-    let messageHash: String
-    let addressHash: String
-    let qbtcAddressHash: String
-    let utxos: [ClaimProofResponseUtxo]
-    let claimerAddress: String
+    let proof: String?
+    let pubKeyHashSha256: String?
+    let messageText: String?
+    let bitcoinAddress: String?
+    let utxos: [ClaimProofResponseUtxo]?
+    let claimerAddress: String?
     let txHash: String?
 
     enum CodingKeys: String, CodingKey {
         case proof
-        case messageHash = "message_hash"
-        case addressHash = "address_hash"
-        case qbtcAddressHash = "qbtc_address_hash"
+        case pubKeyHashSha256 = "pub_key_hash_sha256"
+        case messageText = "message_text"
+        case bitcoinAddress = "bitcoin_address"
         case utxos
         case claimerAddress = "claimer_address"
         case txHash = "tx_hash"
+    }
+
+    init(
+        proof: String? = nil,
+        pubKeyHashSha256: String? = nil,
+        messageText: String? = nil,
+        bitcoinAddress: String? = nil,
+        utxos: [ClaimProofResponseUtxo]? = nil,
+        claimerAddress: String? = nil,
+        txHash: String? = nil
+    ) {
+        self.proof = proof
+        self.pubKeyHashSha256 = pubKeyHashSha256
+        self.messageText = messageText
+        self.bitcoinAddress = bitcoinAddress
+        self.utxos = utxos
+        self.claimerAddress = claimerAddress
+        self.txHash = txHash
+    }
+}
+
+enum ClaimProofResponseError: LocalizedError, Equatable {
+    case mismatch
+    case invalidTxHash
+
+    var errorDescription: String? {
+        switch self {
+        case .mismatch:
+            return "qbtcClaimErrorProofHashMismatch".localized
+        case .invalidTxHash:
+            return "qbtcClaimErrorBroadcastUnavailable".localized
+        }
+    }
+}
+
+extension ClaimProofResponse {
+    /// Checks the service's echoes against the claim this device signed, and
+    /// returns the broadcast tx hash. A mismatch means the service proved or
+    /// broadcast a different claim than the one signed. Mirrors
+    /// `generateClaimProof` in vultisig-sdk.
+    func validate(against request: ClaimProofRequest) throws -> String {
+        let expectedText = QBTCClaimMessage.text(
+            chainId: request.chainId,
+            bitcoinAddress: request.bitcoinAddress,
+            qbtcAddress: request.claimerAddress
+        )
+        let echoes: [(echoed: String?, expected: String)] = [
+            (messageText, expectedText),
+            (bitcoinAddress, request.bitcoinAddress),
+            (claimerAddress, request.claimerAddress)
+        ]
+        guard echoes.allSatisfy({ $0.echoed == nil || $0.echoed == $0.expected }) else {
+            throw ClaimProofResponseError.mismatch
+        }
+        guard let txHash, txHash.utf8.count == 64, BitcoinSignedMessage.isASCIIHex(txHash) else {
+            throw ClaimProofResponseError.invalidTxHash
+        }
+        return txHash
     }
 }
 

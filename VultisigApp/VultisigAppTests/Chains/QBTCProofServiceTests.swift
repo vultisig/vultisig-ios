@@ -4,76 +4,60 @@
 //
 //  Wire-format parity tests for the QBTC proof service client.
 //  Mirrors vultisig-sdk/.../proofService.ts: confirms JSON keys are
-//  snake_case (the prover doesn't accept camelCase) and that signature
-//  padding hits exactly 24/32 bytes.
+//  snake_case (the prover doesn't accept camelCase), that the request
+//  carries the compact BIP-137 signature, and that the response's echoes
+//  must name the signed claim.
 //
 
 @testable import VultisigApp
 import XCTest
 
 final class QBTCProofServiceTests: XCTestCase {
-    // MARK: - padSigHex
+    private static let bitcoinAddress = "bc1qatknmeca5p0fy5decdj5704hf7prt47e0e7e9n"
+    private static let claimerAddress = "qbtc1abc"
+    private static let txHash = String(repeating: "ee", count: 32)
+    private static let compactSignature = Data([0x1f] + [UInt8](repeating: 0xaa, count: 64))
 
-    func testPadSigHexPadsShortInput() {
-        // r is 24 bytes → 48 hex chars
-        let padded = ClaimProofRequest.padSigHex("abcd", byteLength: QBTCClaimConfig.proofServiceRBytes)
-        XCTAssertEqual(padded, "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000abcd".suffix(48).description)
-        XCTAssertEqual(padded.count, 48)
+    private static func makeRequest(
+        utxos: [ClaimableUtxo] = [ClaimableUtxo(txid: String(repeating: "aa", count: 32), vout: 5, amount: 10, blockHeight: nil)]
+    ) -> ClaimProofRequest {
+        ClaimProofRequest(
+            compactSignature: compactSignature,
+            bitcoinAddress: bitcoinAddress,
+            utxos: utxos,
+            claimerAddress: claimerAddress,
+            chainId: QBTCClaimConfig.chainId
+        )
     }
 
-    func testPadSigHexLeavesExactWidthUnchanged() {
-        let exact = String(repeating: "ab", count: 24)
-        let padded = ClaimProofRequest.padSigHex(exact, byteLength: QBTCClaimConfig.proofServiceRBytes)
-        XCTAssertEqual(padded, exact)
-        XCTAssertEqual(padded.count, 48)
-    }
-
-    func testPadSigHexProduces32BytesForS() {
-        // s is 32 bytes → 64 hex chars
-        let padded = ClaimProofRequest.padSigHex("ff", byteLength: QBTCClaimConfig.proofServiceSBytes)
-        XCTAssertEqual(padded.count, 64)
-        XCTAssertTrue(padded.hasSuffix("ff"))
-        XCTAssertTrue(padded.hasPrefix(String(repeating: "0", count: 62)))
-    }
-
-    func testPadSigHexZeroInputBecomesAllZeros() {
-        let padded = ClaimProofRequest.padSigHex("", byteLength: QBTCClaimConfig.proofServiceRBytes)
-        XCTAssertEqual(padded, String(repeating: "0", count: 48))
-    }
-
-    /// secp256k1 produces a 32-byte `r` (64 hex chars), but the prover's `signature_r` field is
-    /// declared as 24 bytes. The prover treats the value as a fixed-width integer, so the extra
-    /// 8 high bytes are interpreted as leading zeros — sending the full 32-byte form is what
-    /// vultisig-windows does and what the proof service accepts. iOS used to fire an
-    /// `assertionFailure` here, which crashed every debug-build claim before the proof step.
-    /// This test locks in the pass-through behavior.
-    func testPadSigHexForwardsOverTargetInputUnchanged() {
-        let r32Bytes = String(repeating: "ab", count: 32) // 64 hex chars, > 48 target for r
-        let result = ClaimProofRequest.padSigHex(r32Bytes, byteLength: QBTCClaimConfig.proofServiceRBytes)
-        XCTAssertEqual(result, r32Bytes, "Over-target input must pass through unchanged — match vultisig-windows.")
+    private static func makeResponse(
+        messageText: String? = QBTCClaimMessage.text(
+            chainId: QBTCClaimConfig.chainId,
+            bitcoinAddress: bitcoinAddress,
+            qbtcAddress: claimerAddress
+        ),
+        bitcoinAddress: String? = bitcoinAddress,
+        claimerAddress: String? = claimerAddress,
+        txHash: String? = txHash
+    ) -> ClaimProofResponse {
+        ClaimProofResponse(
+            proof: String(repeating: "ab", count: 120),
+            pubKeyHashSha256: String(repeating: "cc", count: 32),
+            messageText: messageText,
+            bitcoinAddress: bitcoinAddress,
+            utxos: [ClaimProofResponseUtxo(txid: String(repeating: "aa", count: 32))],
+            claimerAddress: claimerAddress,
+            txHash: txHash
+        )
     }
 
     // MARK: - ClaimProofRequest convenience init
 
-    func testRequestInitPadsBothSignatureComponents() {
-        let request = ClaimProofRequest(
-            rHex: "deadbeef",
-            sHex: "cafebabe",
-            compressedPubkeyHex: String(repeating: "02", count: 33),
-            utxos: [ClaimableUtxo(txid: String(repeating: "aa", count: 32), vout: 0, amount: 100, blockHeight: nil)],
-            claimerAddress: "qbtc1abc",
-            chainId: QBTCClaimConfig.chainId
-        )
-
-        // r → 24 bytes (48 hex chars), zero-padded on left
-        XCTAssertEqual(request.signatureR.count, 48)
-        XCTAssertTrue(request.signatureR.hasSuffix("deadbeef"))
-        XCTAssertTrue(request.signatureR.hasPrefix(String(repeating: "0", count: 40)))
-
-        // s → 32 bytes (64 hex chars), zero-padded on left
-        XCTAssertEqual(request.signatureS.count, 64)
-        XCTAssertTrue(request.signatureS.hasSuffix("cafebabe"))
-        XCTAssertTrue(request.signatureS.hasPrefix(String(repeating: "0", count: 56)))
+    func testRequestInitEncodesCompactSignatureAsBase64() {
+        let request = Self.makeRequest()
+        XCTAssertEqual(Data(base64Encoded: request.signature), Self.compactSignature)
+        XCTAssertEqual(request.bitcoinAddress, Self.bitcoinAddress)
+        XCTAssertTrue(request.broadcast, "post-#158 the proof service broadcasts by default")
     }
 
     func testRequestInitMapsClaimableUtxosToProofUtxoRefs() {
@@ -81,13 +65,7 @@ final class QBTCProofServiceTests: XCTestCase {
             ClaimableUtxo(txid: String(repeating: "aa", count: 32), vout: 0, amount: 1, blockHeight: nil),
             ClaimableUtxo(txid: String(repeating: "bb", count: 32), vout: 7, amount: 2, blockHeight: nil)
         ]
-        let request = ClaimProofRequest(
-            rHex: "01", sHex: "02",
-            compressedPubkeyHex: "03",
-            utxos: utxos,
-            claimerAddress: "qbtc1abc",
-            chainId: QBTCClaimConfig.chainId
-        )
+        let request = Self.makeRequest(utxos: utxos)
 
         XCTAssertEqual(request.utxos.count, 2)
         XCTAssertEqual(request.utxos[0].txid, utxos[0].txid)
@@ -99,23 +77,19 @@ final class QBTCProofServiceTests: XCTestCase {
     // MARK: - JSON encoding (snake_case parity with the prover)
 
     func testRequestEncodesUsingSnakeCaseKeys() throws {
-        let request = ClaimProofRequest(
-            rHex: "01", sHex: "02",
-            compressedPubkeyHex: "03",
-            utxos: [ClaimableUtxo(txid: String(repeating: "aa", count: 32), vout: 5, amount: 10, blockHeight: nil)],
-            claimerAddress: "qbtc1abc",
-            chainId: QBTCClaimConfig.chainId
-        )
-        let data = try JSONEncoder().encode(request)
+        let data = try JSONEncoder().encode(Self.makeRequest())
         let dict = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
 
-        // Top-level keys MUST be snake_case — the prover does not accept camelCase.
+        // Top-level keys MUST be snake_case — the prover does not accept
+        // camelCase. The old `signature_r` / `signature_s` / `public_key`
+        // fields are gone: the compact signature carries r, s and the
+        // recovery header.
         XCTAssertEqual(Set(dict.keys), [
-            "signature_r", "signature_s", "public_key",
+            "signature", "bitcoin_address",
             "utxos", "claimer_address", "chain_id", "broadcast"
         ])
-        // Default is broadcast=true under the post-#158 flow so the proof
-        // service signs and broadcasts MsgClaimWithProof itself.
+        XCTAssertEqual(dict["signature"] as? String, Self.compactSignature.base64EncodedString())
+        XCTAssertEqual(dict["bitcoin_address"] as? String, Self.bitcoinAddress)
         XCTAssertEqual(dict["broadcast"] as? Bool, true)
 
         // utxos[0] keys: txid + vout (no `amount` from ClaimableUtxo).
@@ -124,7 +98,7 @@ final class QBTCProofServiceTests: XCTestCase {
         XCTAssertEqual(Set(utxos[0].keys), ["txid", "vout"])
 
         XCTAssertEqual(dict["chain_id"] as? String, QBTCClaimConfig.chainId)
-        XCTAssertEqual(dict["claimer_address"] as? String, "qbtc1abc")
+        XCTAssertEqual(dict["claimer_address"] as? String, Self.claimerAddress)
     }
 
     // MARK: - JSON decoding
@@ -132,32 +106,69 @@ final class QBTCProofServiceTests: XCTestCase {
     /// The proof service returns utxos with `txid` only — no `vout`. Locks in
     /// that `ClaimProofResponse` decodes that shape; reusing the request-side
     /// `ClaimProofUtxoRef` (which requires `vout`) would fail decoding here.
-    /// Also covers multi-utxo responses, where the bug first surfaced.
     func testResponseDecodesFromSnakeCaseJSON() throws {
-        let json = """
+        let json = Data("""
         {
           "proof": "ff00",
-          "message_hash": "\(String(repeating: "bb", count: 32))",
-          "address_hash": "\(String(repeating: "cc", count: 20))",
-          "qbtc_address_hash": "\(String(repeating: "dd", count: 32))",
           "pub_key_hash_sha256": "\(String(repeating: "ee", count: 32))",
+          "message_text": "qbtc-claim-v1|qbtc|\(Self.bitcoinAddress)|qbtc1abc",
+          "bitcoin_address": "\(Self.bitcoinAddress)",
           "utxos": [
             {"txid": "\(String(repeating: "aa", count: 32))"},
             {"txid": "\(String(repeating: "bb", count: 32))"}
           ],
-          "claimer_address": "qbtc1abc"
+          "claimer_address": "qbtc1abc",
+          "tx_hash": "\(Self.txHash)"
         }
-        """.data(using: .utf8)!
+        """.utf8)
 
         let decoded = try JSONDecoder().decode(ClaimProofResponse.self, from: json)
         XCTAssertEqual(decoded.proof, "ff00")
-        XCTAssertEqual(decoded.messageHash.count, 64)
-        XCTAssertEqual(decoded.addressHash.count, 40)
-        XCTAssertEqual(decoded.qbtcAddressHash.count, 64)
-        XCTAssertEqual(decoded.utxos.count, 2)
-        XCTAssertEqual(decoded.utxos[0].txid, String(repeating: "aa", count: 32))
-        XCTAssertEqual(decoded.utxos[1].txid, String(repeating: "bb", count: 32))
+        XCTAssertEqual(decoded.pubKeyHashSha256?.count, 64)
+        XCTAssertEqual(decoded.messageText, "qbtc-claim-v1|qbtc|\(Self.bitcoinAddress)|qbtc1abc")
+        XCTAssertEqual(decoded.bitcoinAddress, Self.bitcoinAddress)
+        XCTAssertEqual(decoded.utxos?.map(\.txid), [String(repeating: "aa", count: 32), String(repeating: "bb", count: 32)])
         XCTAssertEqual(decoded.claimerAddress, "qbtc1abc")
+        XCTAssertEqual(decoded.txHash, Self.txHash)
+    }
+
+    func testResponseDecodesTxHashOnlyBroadcastShape() throws {
+        let json = Data(#"{"tx_hash":"\#(Self.txHash)"}"#.utf8)
+        let decoded = try JSONDecoder().decode(ClaimProofResponse.self, from: json)
+        XCTAssertEqual(decoded, ClaimProofResponse(txHash: Self.txHash))
+    }
+
+    // MARK: - Response validation
+
+    func testValidateReturnsTxHashWhenEchoesMatch() throws {
+        XCTAssertEqual(try Self.makeResponse().validate(against: Self.makeRequest()), Self.txHash)
+    }
+
+    func testValidateAcceptsTxHashOnlyResponse() throws {
+        let response = ClaimProofResponse(txHash: Self.txHash)
+        XCTAssertEqual(try response.validate(against: Self.makeRequest()), Self.txHash)
+    }
+
+    func testValidateRejectsEchoesOfADifferentClaim() {
+        let tampered = [
+            Self.makeResponse(messageText: "qbtc-claim-v1|qbtc|\(Self.bitcoinAddress)|qbtc1attacker"),
+            Self.makeResponse(bitcoinAddress: "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2"),
+            Self.makeResponse(claimerAddress: "qbtc1attacker")
+        ]
+        for response in tampered {
+            XCTAssertThrowsError(try response.validate(against: Self.makeRequest())) { error in
+                XCTAssertEqual(error as? ClaimProofResponseError, .mismatch)
+            }
+        }
+    }
+
+    func testValidateRejectsMissingOrMalformedTxHash() {
+        let txHashes: [String?] = [nil, "", "zz", String(repeating: "e", count: 63)]
+        for txHash in txHashes {
+            XCTAssertThrowsError(try Self.makeResponse(txHash: txHash).validate(against: Self.makeRequest())) { error in
+                XCTAssertEqual(error as? ClaimProofResponseError, .invalidTxHash)
+            }
+        }
     }
 
     func testHealthDecodesAndReportsHealthy() throws {
@@ -192,13 +203,7 @@ final class QBTCProofServiceTests: XCTestCase {
     }
 
     func testTargetTypeProveIsPostWithLongTimeout() {
-        let request = ClaimProofRequest(
-            rHex: "01", sHex: "02", compressedPubkeyHex: "03",
-            utxos: [ClaimableUtxo(txid: String(repeating: "aa", count: 32), vout: 0, amount: 1, blockHeight: nil)],
-            claimerAddress: "qbtc1abc",
-            chainId: QBTCClaimConfig.chainId
-        )
-        let target: TargetType = QBTCProofServiceAPI.prove(request)
+        let target: TargetType = QBTCProofServiceAPI.prove(Self.makeRequest())
         XCTAssertEqual(target.method, .post)
         XCTAssertEqual(target.path, "/prove")
         // The proof step can take up to 5 minutes — easy to forget to bump the timeout.

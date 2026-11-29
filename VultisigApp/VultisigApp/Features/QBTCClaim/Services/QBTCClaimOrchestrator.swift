@@ -8,8 +8,9 @@
 //  Post-qbtc#158 (proof-service service-side broadcast):
 //    BTC ECDSA MPC round → POST /prove (broadcast=true) → done.
 //
-//  The proof service signs `MsgClaimWithProof` with its own MLDSA-44 key
-//  and broadcasts it; iOS no longer runs an MLDSA TSS round, builds a
+//  The BTC round signs the BIP-137 claim message (`QBTCClaimMessage`). The
+//  proof service signs `MsgClaimWithProof` with its own key and broadcasts
+//  it; iOS no longer runs an MLDSA TSS round, builds a
 //  cosmos `SignDoc` / `AuthInfo` / `TxRaw`, or hits the Tendermint RPC.
 //
 
@@ -27,11 +28,12 @@ struct QBTCClaimBtcRoundInput {
     let fastVaultPassword: String
 }
 
-/// Result of the BTC round — `(r, s)` extracted from the TSS signature
-/// in hex, ready for the proof service's zero-padding step.
+/// Result of the BTC round — `(r, s)` and the recovery ID from the TSS
+/// signature in hex, ready to encode as a BIP-137 compact signature.
 struct QBTCClaimBtcRoundResult: Equatable {
     let rHex: String
     let sHex: String
+    let recoveryID: String
 }
 
 // MARK: - Orchestrator
@@ -89,19 +91,19 @@ final class QBTCClaimOrchestrator: ObservableObject {
     // MARK: - Internal run
 
     private func runInternal(_ input: QBTCClaimRunInput) async throws {
-        guard let compressedPubkey = Data(hexString: input.btcCoin.hexPublicKey) else {
-            throw QBTCClaimOrchestratorError.invalidBtcPublicKey
+        // Both addresses come from the vault's own coins, so a co-signer
+        // derives the identical digest. Cheap; fail fast on an address type
+        // the chain can't verify before we touch the network.
+        let bitcoinAddress = input.btcCoin.address
+        let addressType = try BtcAddressType.detect(bitcoinAddress)
+        guard let signatureKind = addressType.claimSignatureKind else {
+            throw QBTCClaimMessageError.unsupportedAddressType(bitcoinAddress)
         }
-
-        // Compute the domain-separated hashes (§2). Cheap; fail fast on
-        // schnorr / wrong-length pubkey before we touch the network.
-        let hashes = try QBTCClaimHashes.computeAll(
-            btcAddress: input.btcCoin.address,
-            compressedPubkey: compressedPubkey,
-            qbtcAddress: input.qbtcCoin.address,
-            chainId: QBTCClaimConfig.chainId
-        )
-        let messageHashHex = hashes.messageHash.toHexString()
+        let messageHashHex = try QBTCClaimMessage.digest(
+            chainId: QBTCClaimConfig.chainId,
+            bitcoinAddress: bitcoinAddress,
+            qbtcAddress: input.qbtcCoin.address
+        ).toHexString()
 
         // Round 1 — BTC ECDSA (the only MPC round under post-#158 flow).
         phase = .signingBTC
@@ -114,48 +116,37 @@ final class QBTCClaimOrchestrator: ObservableObject {
                 fastVaultPassword: input.fastVaultPassword
             )
         )
+        let compactSignature = try BitcoinSignedMessage.compactSignature(
+            rHex: btcSig.rHex,
+            sHex: btcSig.sHex,
+            recoveryID: btcSig.recoveryID,
+            kind: signatureKind
+        )
 
         // Generate proof + service-side broadcast in one round-trip
         // (qbtc proof-service #158). The service signs `MsgClaimWithProof`
-        // with its own MLDSA-44 key, pays the fee, and returns the on-chain
-        // tx hash; iOS no longer assembles or broadcasts a cosmos tx.
+        // with its own key, pays the fee, and returns the on-chain tx hash;
+        // iOS no longer assembles or broadcasts a cosmos tx.
         // Budget: 5 min — proof generation dominates.
         phase = .generatingProofAndBroadcasting
         try Task.checkCancellation()
-        let proof = try await generateProof(
-            ClaimProofRequest(
-                rHex: btcSig.rHex,
-                sHex: btcSig.sHex,
-                compressedPubkeyHex: input.btcCoin.hexPublicKey,
-                utxos: input.utxos,
-                claimerAddress: input.qbtcCoin.address,
-                chainId: QBTCClaimConfig.chainId,
-                broadcast: true
-            )
+        let request = ClaimProofRequest(
+            compactSignature: compactSignature,
+            bitcoinAddress: bitcoinAddress,
+            utxos: input.utxos,
+            claimerAddress: input.qbtcCoin.address,
+            chainId: QBTCClaimConfig.chainId,
+            broadcast: true
         )
+        let proof = try await generateProof(request)
 
-        // Sanity-check the service's hash echoes against locally-computed
-        // values. Drift means the service tampered with (or recomputed) the
-        // metadata for a `MsgClaimWithProof` it then broadcast on our
-        // behalf — fail loudly even though we no longer build the tx
-        // ourselves.
-        let addressHashHex = hashes.addressHash.toHexString()
-        let qbtcAddressHashHex = hashes.qbtcAddressHash.toHexString()
-        guard proof.messageHash.lowercased() == messageHashHex.lowercased(),
-              proof.addressHash.lowercased() == addressHashHex.lowercased(),
-              proof.qbtcAddressHash.lowercased() == qbtcAddressHashHex.lowercased() else {
-            throw QBTCClaimOrchestratorError.proofHashMismatch
-        }
-
-        // Service-side broadcast must produce a non-empty tx hash. A nil
-        // or empty `txHash` here means the service either rejected the
-        // broadcast (BROADCAST_NOT_CONFIGURED, CHAIN_ID_MISMATCH) or the
-        // chain rejected the tx (BROADCAST_FAILED). We don't fall back
-        // to a client-side build/broadcast — that path is intentionally
-        // removed.
-        guard let txHash = proof.txHash, !txHash.isEmpty else {
-            throw QBTCClaimOrchestratorError.broadcastUnavailable
-        }
+        // The service's echoes must name the claim we signed, and a
+        // broadcast must produce a tx hash. A missing hash means the service
+        // rejected the broadcast (BROADCAST_NOT_CONFIGURED,
+        // CHAIN_ID_MISMATCH) or the chain rejected the tx (BROADCAST_FAILED).
+        // We don't fall back to a client-side build/broadcast — that path is
+        // intentionally removed.
+        let txHash = try proof.validate(against: request)
 
         let totalSats = input.utxos.reduce(UInt64(0)) { $0 + $1.amount }
         let uppercasedTxHash = txHash.uppercased()
@@ -181,22 +172,5 @@ final class QBTCClaimOrchestrator: ObservableObject {
                 totalSatsClaimed: totalSats
             )
         )
-    }
-}
-
-enum QBTCClaimOrchestratorError: LocalizedError {
-    case invalidBtcPublicKey
-    case proofHashMismatch
-    case broadcastUnavailable
-
-    var errorDescription: String? {
-        switch self {
-        case .invalidBtcPublicKey:
-            return "qbtcClaimErrorInvalidBtcPublicKey".localized
-        case .proofHashMismatch:
-            return "qbtcClaimErrorProofHashMismatch".localized
-        case .broadcastUnavailable:
-            return "qbtcClaimErrorBroadcastUnavailable".localized
-        }
     }
 }
