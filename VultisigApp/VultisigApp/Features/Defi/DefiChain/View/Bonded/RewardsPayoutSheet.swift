@@ -31,7 +31,11 @@ struct RewardsPayoutSheet: View {
             }
             .disabled(!viewModel.canContinue)
         }
+        #if os(macOS)
+        .padding(.top, 64)
+        #else
         .padding(.top, 31)
+        #endif
         .padding(.horizontal, 16)
         .padding(.bottom, 16)
         .readSize { contentHeight = $0.height }

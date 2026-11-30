@@ -24,6 +24,7 @@ struct PercentageButtonsStack: View {
                 } label: {
                     buttonContent(for: percentage)
                 }
+                .buttonStyle(.plain)
             }
         }
     }
