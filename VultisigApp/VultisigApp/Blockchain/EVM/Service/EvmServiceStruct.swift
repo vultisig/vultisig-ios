@@ -86,7 +86,7 @@ struct EvmServiceStruct {
     }
 
     func getFeeHistory() async throws -> [BigInt] {
-        return try await rpcService.sendRPCRequest(method: "eth_feeHistory", params: [10, "latest", [5]]) { result in
+        return try await rpcService.sendRPCRequest(method: "eth_feeHistory", params: ["0xa", "latest", [5]]) { result in
             guard
                 let result = result as? [String: Any],
                 let rewards = result["reward"] as? [[String]] else {
