@@ -881,22 +881,22 @@ enum SwapCryptoLogic {
     /// `slippage_bps`) so the two verify screens cannot drift in wording or
     /// quality band. `.empty` for an unknown impact — callers hide the row.
     static func priceImpactString(impact: Decimal?) -> String {
-        guard let impact else { return .empty }
-        // THORChain returns positive slippage bps; we negate for consistent display.
-        let displayImpact = -impact
+        guard let roundedPercent = roundedDisplayPriceImpactPercent(impact) else { return .empty }
         let formatter = NumberFormatter()
-        formatter.numberStyle = .percent
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.numberStyle = .decimal
         formatter.maximumFractionDigits = 2
         formatter.minimumFractionDigits = 2
-        formatter.positivePrefix = "+"
+        formatter.positivePrefix = roundedPercent > 0 ? "+" : ""
         formatter.negativePrefix = "-"
-        guard let string = formatter.string(from: NSDecimalNumber(decimal: displayImpact)) else { return .empty }
+        guard let formatted = formatter.string(from: NSDecimalNumber(decimal: roundedPercent)) else { return .empty }
+        let string = "\(formatted)%"
 
         // Three-tier quality rating aligned with `priceImpactColor`'s bands so
         // the label and color always agree (Good / Average / High).
-        if displayImpact > -0.01 {
+        if roundedPercent > -1 {
             return "\(string) (\("swap.price_impact.good".localized))"
-        } else if displayImpact > -0.03 {
+        } else if roundedPercent > -3 {
             return "\(string) (\("swap.price_impact.average".localized))"
         } else {
             return "\(string) (\("swap.price_impact.high".localized))"
@@ -909,16 +909,23 @@ enum SwapCryptoLogic {
 
     /// Colour bands for `priceImpactString(impact:)`, shared for the same reason.
     static func priceImpactColor(impact: Decimal?) -> Color {
-        guard let impact else { return Theme.colors.textSecondary }
-        let displayImpact = -impact
+        guard let roundedPercent = roundedDisplayPriceImpactPercent(impact) else { return Theme.colors.textSecondary }
 
-        if displayImpact > -0.01 {
+        if roundedPercent > -1 {
             return Theme.colors.alertSuccess
-        } else if displayImpact > -0.03 {
+        } else if roundedPercent > -3 {
             return Theme.colors.alertWarning
         } else {
             return Theme.colors.alertError
         }
+    }
+
+    private static func roundedDisplayPriceImpactPercent(_ impact: Decimal?) -> Decimal? {
+        guard let impact, !impact.isNaN else { return nil }
+        var scaled = (-impact) * 100
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &scaled, 2, .plain)
+        return rounded == 0 ? 0 : rounded
     }
 
     // MARK: - Progress link

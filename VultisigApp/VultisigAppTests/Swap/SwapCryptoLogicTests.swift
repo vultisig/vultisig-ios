@@ -62,6 +62,66 @@ final class SwapCryptoLogicTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(parsed.description.parseInput(locale: de)), 12_345)
     }
 
+    // MARK: - Price impact
+
+    func testSwapKitNegativePriceImpactDisplaysAsNegativeLoss() {
+        let lossQuote = makeSwapKitQuote(fee: nil, priceImpact: -0.05)
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(quote: lossQuote),
+            "-5.00% (\("swap.price_impact.high".localized))"
+        )
+        XCTAssertEqual(SwapCryptoLogic.priceImpactColor(quote: lossQuote), Theme.colors.alertError)
+
+        let smallLossQuote = makeSwapKitQuote(fee: nil, priceImpact: -0.002381)
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(quote: smallLossQuote),
+            "-0.24% (\("swap.price_impact.good".localized))"
+        )
+        XCTAssertEqual(SwapCryptoLogic.priceImpactColor(quote: smallLossQuote), Theme.colors.alertSuccess)
+
+        let favorableQuote = makeSwapKitQuote(fee: nil, priceImpact: 0.0039)
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(quote: favorableQuote),
+            "+0.39% (\("swap.price_impact.good".localized))"
+        )
+    }
+
+    func testThorchainPriceImpactFormattingAndRoundingThresholds() {
+        let goodQuote = SwapQuote.thorchain(makeThorQuote(slippageBps: 20))
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(quote: goodQuote),
+            "-0.20% (\("swap.price_impact.good".localized))"
+        )
+        XCTAssertEqual(SwapCryptoLogic.priceImpactColor(quote: goodQuote), Theme.colors.alertSuccess)
+
+        let zeroQuote = SwapQuote.thorchain(makeThorQuote(slippageBps: 0))
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(quote: zeroQuote),
+            "0.00% (\("swap.price_impact.good".localized))"
+        )
+
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(impact: Decimal(string: "0.00004")),
+            "0.00% (\("swap.price_impact.good".localized))"
+        )
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(impact: Decimal(string: "0.00999")),
+            "-1.00% (\("swap.price_impact.average".localized))"
+        )
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactColor(impact: Decimal(string: "0.00999")),
+            Theme.colors.alertWarning
+        )
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(impact: Decimal(string: "0.02999")),
+            "-3.00% (\("swap.price_impact.high".localized))"
+        )
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactColor(impact: Decimal(string: "0.02999")),
+            Theme.colors.alertError
+        )
+    }
+
     // MARK: - fee
 
     func testFeeForThorchainQuoteUsesThorchainFee() {
@@ -519,8 +579,10 @@ final class SwapCryptoLogicTests: XCTestCase {
     private func makeSwapKitQuote(
         fee: BigInt?,
         gasHex: String = "0x30d40",
-        gasPriceHex: String = "0x4a817c800"
+        gasPriceHex: String = "0x4a817c800",
+        priceImpact: Double? = nil
     ) -> SwapQuote {
+        let priceImpactField = priceImpact.map { ", \"priceImpact\": \($0)" } ?? ""
         let json = """
         {
           "swapId": "swap-1",
@@ -534,7 +596,7 @@ final class SwapCryptoLogicTests: XCTestCase {
           "sourceAddress": "bc1from",
           "destinationAddress": "0xto",
           "targetAddress": "0xtarget",
-          "meta": { "txType": "EVM" },
+          "meta": { "txType": "EVM"\(priceImpactField) },
           "tx": {
             "from": "0xfrom",
             "to": "0xto",
@@ -555,7 +617,8 @@ final class SwapCryptoLogicTests: XCTestCase {
     private func makeThorQuote(
         expectedAmountOut: String = "0",
         feesTotal: String = "0",
-        router: String? = nil
+        router: String? = nil,
+        slippageBps: Int? = nil
     ) -> ThorchainSwapQuote {
         ThorchainSwapQuote(
             dustThreshold: nil,
@@ -567,7 +630,7 @@ final class SwapCryptoLogicTests: XCTestCase {
                 outbound: "0",
                 total: feesTotal,
                 liquidity: nil,
-                slippageBps: nil,
+                slippageBps: slippageBps,
                 totalBps: nil
             ),
             inboundAddress: nil,
