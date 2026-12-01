@@ -16,9 +16,15 @@
 "addFolder" = "Add folder";
 "addFriendsReferral" = "Add a Friends Referral";
 "addingToken" = "Adding Token...";
+"addLpAmountBelowMinimum" = "THORChain does not credit deposits below %@.";
+"addLpChecksUnavailable" = "Could not confirm THORChain would accept this deposit. Please try again.";
 "addLpDestinationUnavailable" = "Could not work out where to deposit. Please try again.";
 "addLpNoDepositablePools" = "None of this chain's pools hold an asset in this vault.";
+"addLpPendingAddressMismatch" = "A pending %@ deposit is waiting on different addresses, so THORChain would refund this deposit.";
+"addLpPoolDepositsPaused" = "Deposits to the %@ pool are paused on THORChain. Try again later.";
 "addLpPoolTitle" = "Pool";
+"addLpPositionHasNoAssetAddress" = "Your %@ position has no paired asset address, so THORChain would refund this deposit.";
+"addLpPositionPairedElsewhere" = "Your %@ position is paired with a different asset address, so THORChain would refund this deposit.";
 "addLpSelectPool" = "Select a pool";
 "addMemo" = "Add MEMO";
 "addNewChainToVault1" = "Do you want to add ";
@@ -1329,6 +1335,7 @@
 "relaySendRejected" = "The relay rejected the message (status %d)";
 "remove" = "Remove";
 "removeCoinLP" = "Remove %@ LP";
+"removeLpChecksUnavailable" = "Could not confirm THORChain would accept this withdrawal. Please try again.";
 "removeLPDustAmountError" = "You need at least %@ to cover fees";
 "rename" = "Rename";
 "renameVault" = "Edit your vault name";

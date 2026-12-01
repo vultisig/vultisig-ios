@@ -16,9 +16,15 @@
 "addFolder" = "폴더 추가";
 "addFriendsReferral" = "친구 추천 코드 추가";
 "addingToken" = "토큰 추가 중...";
+"addLpAmountBelowMinimum" = "THORChain은 %@ 미만의 예치금을 반영하지 않습니다.";
+"addLpChecksUnavailable" = "THORChain이 이 예치를 받을지 확인할 수 없습니다. 다시 시도해 주세요.";
 "addLpDestinationUnavailable" = "입금 대상을 확인할 수 없습니다. 다시 시도해 주세요.";
 "addLpNoDepositablePools" = "이 체인의 풀 중 이 볼트가 보유한 자산이 있는 풀이 없습니다.";
+"addLpPendingAddressMismatch" = "대기 중인 %@ 예치가 다른 주소를 기다리고 있어 THORChain이 이 예치를 환불합니다.";
+"addLpPoolDepositsPaused" = "THORChain에서 %@ 풀 예치가 일시 중지되었습니다. 나중에 다시 시도해 주세요.";
 "addLpPoolTitle" = "풀";
+"addLpPositionHasNoAssetAddress" = "%@ 포지션에 연결된 자산 주소가 없어 THORChain이 이 예치를 환불합니다.";
+"addLpPositionPairedElsewhere" = "%@ 포지션이 다른 자산 주소와 연결되어 있어 THORChain이 이 예치를 환불합니다.";
 "addLpSelectPool" = "풀 선택";
 "addMemo" = "메모 추가";
 "addNewChainToVault1" = "볼트에 ";
@@ -1329,6 +1335,7 @@
 "relaySendRejected" = "릴레이가 메시지를 거부했습니다(상태 %d)";
 "remove" = "제거";
 "removeCoinLP" = "%@ LP 제거";
+"removeLpChecksUnavailable" = "THORChain이 이 출금을 받을지 확인할 수 없습니다. 다시 시도해 주세요.";
 "removeLPDustAmountError" = "수수료를 충당하려면 %@ 이상이 필요합니다";
 "rename" = "이름 변경";
 "renameVault" = "볼트 이름 편집";

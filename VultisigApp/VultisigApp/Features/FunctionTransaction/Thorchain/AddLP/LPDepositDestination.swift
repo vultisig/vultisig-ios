@@ -110,9 +110,9 @@ extension LPDepositDestination {
 /// `assertSourceChainNotHalted` on the signing path and function calls have no
 /// equivalent, so closing this belongs in a gate shared by the whole
 /// FunctionCall tail rather than here. It also reads only the per-chain flags
-/// the inbound endpoint publishes; THORChain can additionally pause a SINGLE
-/// pool's deposits by mimir, which those flags do not express and which would
-/// need a separate read.
+/// the inbound endpoint publishes; the per-pool mimir pause, the vault's LP
+/// record, the dust threshold and THORChain's own pools are
+/// `ThorchainLPDepositChecks`.
 enum ThorchainLPDestinationResolver {
 
     /// The inbound-address read this resolution depends on. A closure rather
@@ -133,17 +133,19 @@ enum ThorchainLPDestinationResolver {
     ///     with it so a caller cannot spend it on a different one.
     ///   - protocolChain: whose pools the memo names — `.thorChain` or
     ///     `.mayaChain`.
+    ///   - pool: the pool the memo names, e.g. `BTC.BTC`.
     ///   - bypassCache: true on the path that builds the transaction.
     @MainActor
     static func resolve(
         depositing coin: Coin,
         into protocolChain: Chain,
+        pool: String,
         bypassCache: Bool,
         fetch: InboundAddressFetch
     ) async -> LPDepositDestination {
         // The protocol's own asset never leaves its chain: the deposit is a
         // `MsgDeposit` carrying the memo, with no recipient at all.
-        if coin.chain == protocolChain {
+        if coin.chain == protocolChain, protocolChain != .thorChain {
             return .protocolNative(asset: coin.toCoinMeta())
         }
 
@@ -155,7 +157,16 @@ enum ThorchainLPDestinationResolver {
             return .unsupportedProtocol
         }
 
-        let chainName = ThorchainService.getInboundChainName(for: coin.chain)
+        // RUNE is refunded just like the asset while the pool's chain is
+        // halted or paused, and only the pool id names that chain. THORChain's
+        // own pools have no inbound address; `ThorchainLPDepositChecks` reads
+        // their halt and pause from mimir.
+        let isRuneSide = coin.chain == .thorChain
+        let poolChain = ThorchainLPDepositChecks.poolChain(of: pool)
+        if isRuneSide, poolChain == ThorchainLPDepositChecks.thorchainPoolChain {
+            return .protocolNative(asset: coin.toCoinMeta())
+        }
+        let chainName = isRuneSide ? poolChain : ThorchainService.getInboundChainName(for: coin.chain)
         let addresses = await fetch(bypassCache)
         guard let inbound = addresses.first(where: { $0.chain.uppercased() == chainName.uppercased() }) else {
             return .inboundNotFound(chain: chainName)
@@ -168,6 +179,10 @@ enum ThorchainLPDestinationResolver {
         // while LP actions are paused, and the funds would be stranded.
         guard !inbound.isLPActionsHalted else {
             return .lpActionsPaused(chain: inbound.chain)
+        }
+
+        if isRuneSide {
+            return .protocolNative(asset: coin.toCoinMeta())
         }
 
         guard coin.shouldApprove else {

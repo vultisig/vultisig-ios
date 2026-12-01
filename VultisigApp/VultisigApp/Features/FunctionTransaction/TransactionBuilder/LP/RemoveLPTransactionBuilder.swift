@@ -27,9 +27,6 @@ struct RemoveLPTransactionBuilder: TransactionBuilder {
         dict.set("pool", poolName)
         dict.set("withdrawPercentage", "\(percentage)%")
         dict.set("units", poolUnits)
-        if coin.chain == .thorChain {
-            dict.set("dustAmount", "0.02 RUNE")
-        }
         dict.set("memo", memo)
         return dict
     }

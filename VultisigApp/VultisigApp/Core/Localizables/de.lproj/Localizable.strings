@@ -16,9 +16,15 @@
 "addFolder" = "Ordner hinzufügen";
 "addFriendsReferral" = "Freunde-Empfehlung hinzufügen";
 "addingToken" = "Token wird hinzugefügt...";
+"addLpAmountBelowMinimum" = "THORChain schreibt Einzahlungen unter %@ nicht gut.";
+"addLpChecksUnavailable" = "Es konnte nicht bestätigt werden, dass THORChain diese Einzahlung annimmt. Bitte versuche es erneut.";
 "addLpDestinationUnavailable" = "Das Einzahlungsziel konnte nicht ermittelt werden. Bitte erneut versuchen.";
 "addLpNoDepositablePools" = "Kein Pool dieser Chain enthält ein Asset aus diesem Tresor.";
+"addLpPendingAddressMismatch" = "Eine ausstehende %@-Einzahlung wartet auf andere Adressen, daher würde THORChain diese Einzahlung zurückerstatten.";
+"addLpPoolDepositsPaused" = "Einzahlungen in den %@-Pool sind auf THORChain pausiert. Versuche es später erneut.";
 "addLpPoolTitle" = "Pool";
+"addLpPositionHasNoAssetAddress" = "Deine %@-Position hat keine gekoppelte Asset-Adresse, daher würde THORChain diese Einzahlung zurückerstatten.";
+"addLpPositionPairedElsewhere" = "Deine %@-Position ist mit einer anderen Asset-Adresse gekoppelt, daher würde THORChain diese Einzahlung zurückerstatten.";
 "addLpSelectPool" = "Pool auswählen";
 "addMemo" = "MEMO hinzufügen";
 "addNewChainToVault1" = "Möchten Sie ";
@@ -1329,6 +1335,7 @@
 "relaySendRejected" = "Der Relay-Server hat die Nachricht abgelehnt (Status %d)";
 "remove" = "Entfernen";
 "removeCoinLP" = "%@ LP entfernen";
+"removeLpChecksUnavailable" = "Es konnte nicht bestätigt werden, dass THORChain diese Auszahlung annimmt. Bitte versuche es erneut.";
 "removeLPDustAmountError" = "Sie benötigen mindestens %@, um Gebühren zu decken";
 "rename" = "Umbenennen";
 "renameVault" = "Tresornamen bearbeiten";

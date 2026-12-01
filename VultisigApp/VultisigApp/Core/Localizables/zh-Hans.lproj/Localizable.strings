@@ -16,9 +16,15 @@
 "addFolder" = "添加文件夹";
 "addFriendsReferral" = "添加好友推荐";
 "addingToken" = "正在添加代币...";
+"addLpAmountBelowMinimum" = "THORChain 不会入账低于 %@ 的存款。";
+"addLpChecksUnavailable" = "无法确认 THORChain 是否会接受此存款，请重试。";
 "addLpDestinationUnavailable" = "无法确定存入地址，请重试。";
 "addLpNoDepositablePools" = "该链的资金池中没有本保险库持有的资产。";
+"addLpPendingAddressMismatch" = "%@ 有一笔待处理的存款正在等待其他地址，THORChain 会退回此存款。";
+"addLpPoolDepositsPaused" = "THORChain 已暂停 %@ 池的存款，请稍后再试。";
 "addLpPoolTitle" = "资金池";
+"addLpPositionHasNoAssetAddress" = "您的 %@ 头寸没有配对的资产地址，THORChain 会退回此存款。";
+"addLpPositionPairedElsewhere" = "您的 %@ 头寸已与其他资产地址配对，THORChain 会退回此存款。";
 "addLpSelectPool" = "选择资金池";
 "addMemo" = "添加备忘录";
 "addNewChainToVault1" = "您想添加 ";
@@ -1329,6 +1335,7 @@
 "relaySendRejected" = "中继服务器拒绝了消息（状态 %d）";
 "remove" = "移除";
 "removeCoinLP" = "移除 %@ LP";
+"removeLpChecksUnavailable" = "无法确认 THORChain 是否会接受此提取，请重试。";
 "removeLPDustAmountError" = "您至少需要 %@ 来支付费用";
 "rename" = "重命名";
 "renameVault" = "编辑您的保险库名称";
