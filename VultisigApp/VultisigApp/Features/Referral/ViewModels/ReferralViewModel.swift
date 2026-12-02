@@ -103,8 +103,8 @@ class ReferralViewModel: ObservableObject {
             let assetTicker = String(assetSymbol.split(separator: "-").first ?? assetSymbol)
 
             return "\(earnedAsset.formatForDisplay()) \(assetTicker)"
-        } catch is CancellationError {
-            throw CancellationError()
+        } catch let error as CancellationError {
+            throw error
         } catch {
             return "-"
         }
