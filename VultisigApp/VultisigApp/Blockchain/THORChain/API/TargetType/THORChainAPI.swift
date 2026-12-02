@@ -10,6 +10,7 @@ import Foundation
 enum THORChainAPI: TargetType {
     case getThornameDetails(name: String)
     case getThornameLookup(name: String)
+    case getAffiliateHistory(thorname: String)
     case getAddressLookup(thorname: String)
     case getPools
     case getPoolAsset(asset: String)
@@ -29,6 +30,7 @@ enum THORChainAPI: TargetType {
                 .getConstants:
             return URL(string: "https://gateway.liquify.com/chain/thorchain_api/thorchain")!
         case .getThornameLookup,
+             .getAffiliateHistory,
              .getAddressLookup,
              .getHealth,
              .getNetworkInfo:
@@ -52,6 +54,8 @@ enum THORChainAPI: TargetType {
             return "/constants"
         case .getThornameLookup(let name):
             return "/v2/thorname/lookup/\(name)"
+        case .getAffiliateHistory:
+            return "/v2/history/affiliate"
         case .getAddressLookup(let thorname):
             return "/v2/thorname/rlookup/\(thorname)"
         case .getHealth:
@@ -70,6 +74,7 @@ enum THORChainAPI: TargetType {
                 .getNetworkFees,
                 .getConstants,
                 .getThornameLookup,
+                .getAffiliateHistory,
                 .getAddressLookup,
                 .getHealth,
                 .getNetworkInfo:
@@ -90,12 +95,15 @@ enum THORChainAPI: TargetType {
                 .getHealth,
                 .getNetworkInfo:
             return .requestPlain
+        case .getAffiliateHistory(let thorname):
+            return .requestParameters(["thorname": thorname], .urlEncoding)
         }
     }
 
     var headers: [String: String]? {
         switch self {
         case .getThornameLookup,
+             .getAffiliateHistory,
              .getAddressLookup,
              .getHealth,
              .getNetworkInfo:
