@@ -1,5 +1,5 @@
 ---
-name: ship
+name: ship-local
 description: Commit changes and create a GitHub PR in one step. Use after completing a task.
 disable-model-invocation: true
 ---
@@ -7,7 +7,7 @@ disable-model-invocation: true
 # Ship Changes (Commit + PR)
 
 ## Usage
-`/ship` or `/ship #42` (with GitHub issue)
+`/ship-local` or `/ship-local #42` (with GitHub issue)
 
 ## Workflow
 
