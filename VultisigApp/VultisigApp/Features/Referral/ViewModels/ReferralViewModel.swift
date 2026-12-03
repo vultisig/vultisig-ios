@@ -16,6 +16,8 @@ import SwiftData
 /// vultisig-ios#4369 — see [[transaction-model-refactor/function-call-form-elimination-plan]]).
 @MainActor
 class ReferralViewModel: ObservableObject {
+    private static let thorchainAmountDecimals = 8
+
     @Published var isLoading: Bool = false
 
     // Expires On
@@ -66,12 +68,15 @@ class ReferralViewModel: ObservableObject {
             let details = try await thorchainReferralService.getThornameDetails(name: savedReferralCode)
             let lastBlock = try await thorchainReferralService.getLastBlock()
             let expiresOn = ReferralExpiryDataCalculator.getFormattedExpiryDate(expiryBlock: details.expireBlockHeight, currentBlock: lastBlock)
-            let collectedRunes = await calculateCollectedRewards(details: details)
+            let collectedRunes = try await calculateCollectedRewards(details: details)
             // Saved referral code and vault association
             self.currentBlockheight = lastBlock
             self.expiresOn = expiresOn
             self.collectedRewards = collectedRunes
             self.thornameDetails = details
+        } catch is CancellationError {
+            isLoading = false
+            return
         } catch {
             self.expiresOn = "-"
             self.collectedRewards = "-"
@@ -80,29 +85,29 @@ class ReferralViewModel: ObservableObject {
         isLoading = false
     }
 
-    func calculateCollectedRewards(details: THORName) async -> String {
-        let assetDecimals: Int
-        let assetMultiplier: Decimal
-        let assetTicker: String
+    func calculateCollectedRewards(details: THORName) async throws -> String {
+        do {
+            let earnedRuneBaseUnits = try await thorchainReferralService.getAffiliateEarnedRune(thorname: details.name)
+            let earnedRune = earnedRuneBaseUnits / pow(10, Self.thorchainAmountDecimals)
 
-        if details.isDefaultPreferredAsset {
-            let runeCoin = TokensStore.TokenSelectionAssets.first(where: { $0.chain == .thorChain && $0.isNativeToken })
-            guard let runeCoin else { return "" }
-            assetDecimals = runeCoin.decimals
-            assetMultiplier = 1
-            assetTicker = runeCoin.ticker
-        } else {
-            let preferredAsset = try? await thorchainReferralService.getPoolAsset(asset: details.preferredAsset)
-            guard let preferredAsset else { return "" }
-            assetDecimals = preferredAsset.decimals ?? 6
-            assetMultiplier = (preferredAsset.assetTorPrice.toDecimal() / 100_000_000)
-            assetTicker = String(preferredAsset.asset.split(separator: ".")[1].split(separator: "-").first ?? "")
+            if details.isDefaultPreferredAsset || details.preferredAsset.isEmpty {
+                return "\(earnedRune.formatForDisplay()) RUNE"
+            }
+
+            let pool = try await thorchainReferralService.getPoolAsset(asset: details.preferredAsset)
+            let poolRune = pool.balanceRune.toDecimal()
+            guard poolRune > 0 else { return "-" }
+
+            let earnedAsset = earnedRune * pool.balanceAsset.toDecimal() / poolRune
+            let assetSymbol = pool.asset.split(separator: ".").dropFirst().first ?? Substring(pool.asset)
+            let assetTicker = String(assetSymbol.split(separator: "-").first ?? assetSymbol)
+
+            return "\(earnedAsset.formatForDisplay()) \(assetTicker)"
+        } catch let error as CancellationError {
+            throw error
+        } catch {
+            return "-"
         }
-
-        let collectedRunesAmount = details.affiliateCollectorRune.toDecimal()
-        let collectedAssetAmount = collectedRunesAmount * assetMultiplier / pow(10, assetDecimals)
-
-        return "\(collectedAssetAmount.formatForDisplay()) \(assetTicker)"
     }
 
     func fetchVaultData() async {

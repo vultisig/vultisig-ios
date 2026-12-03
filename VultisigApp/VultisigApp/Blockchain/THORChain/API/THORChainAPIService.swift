@@ -53,6 +53,12 @@ struct THORChainAPIService {
         }
     }
 
+    /// Lifetime affiliate fees earned by `thorname`, in RUNE base units (1e8).
+    func getAffiliateEarnedRune(thorname: String) async throws -> Decimal {
+        let response = try await httpClient.request(THORChainAPI.getAffiliateHistory(thorname: thorname), responseType: AffiliateHistoryResponse.self)
+        return response.data.meta.volume.toDecimal()
+    }
+
     func getAddressLookup(address: String) async throws -> String {
         do {
             let response = try await httpClient.request(THORChainAPI.getAddressLookup(thorname: address), responseType: [String].self)
