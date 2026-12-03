@@ -19,8 +19,7 @@ struct SwapDetailsSummary: View {
         vm.showGas ||
         vm.showAffiliateFeeRow ||
         vm.showProtocolFeeRow ||
-        vm.hasAppliedDiscounts ||
-        !vm.priceImpactString.isEmpty
+        vm.hasAppliedDiscounts
     }
 
     /// Hide the entire Provider + fees block while a quote error is on screen
@@ -39,6 +38,10 @@ struct SwapDetailsSummary: View {
             if isBlockVisible {
                 if let providerName = vm.quote?.displayName {
                     providerCell(providerName: providerName)
+                }
+
+                if !vm.priceImpactString.isEmpty {
+                    priceImpact
                 }
 
                 if vm.showTotalFees {
@@ -129,10 +132,6 @@ struct SwapDetailsSummary: View {
 
             if vm.hasAppliedDiscounts {
                 appliedDiscounts
-            }
-
-            if !vm.priceImpactString.isEmpty {
-                priceImpact
             }
         }
     }

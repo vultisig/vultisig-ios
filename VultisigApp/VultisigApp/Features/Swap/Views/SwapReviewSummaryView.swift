@@ -73,6 +73,12 @@ struct SwapReviewSummaryView: View {
                 )
             }
 
+            if let priceImpact = summary.priceImpact, let value = priceImpact.value {
+                KeysignReviewRow(label: priceImpact.label, labelStyle: .caption) {
+                    KeysignReviewRowValue(text: value, color: priceImpact.valueColor, style: .caption)
+                }
+            }
+
             fees
         }
     }

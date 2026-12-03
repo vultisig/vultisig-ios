@@ -44,6 +44,7 @@ struct SwapReviewSummary {
     let provider: (name: String, logo: String)?
     /// Absent for a limit order, which executes at its target price.
     let slippage: String?
+    var priceImpact: FeeLine? = nil
     let totalFee: String?
     let feeLines: [FeeLine]
     /// A limit order's only fee: the source-chain network fee.
@@ -99,6 +100,13 @@ extension SwapReviewSummary {
 
         provider = transaction.providerDisplayName.map { (name: $0, logo: $0) }
         slippage = transaction.isLimit ? nil : transaction.advancedSettings.slippage.displayValue
+        priceImpact = !transaction.priceImpactString.isEmpty
+            ? FeeLine(
+                label: "swap.price_impact".localized,
+                value: transaction.priceImpactString,
+                valueColor: transaction.priceImpactColor
+            )
+            : nil
 
         totalFee = transaction.showTotalFees ? transaction.totalFeeString : nil
         var lines: [FeeLine] = []
@@ -128,13 +136,6 @@ extension SwapReviewSummary {
                 label: transaction.referralDiscountLabel,
                 value: transaction.showsDiscountAmounts ? transaction.referralDiscount : nil,
                 icon: .referral
-            ))
-        }
-        if !transaction.priceImpactString.isEmpty {
-            lines.append(FeeLine(
-                label: "swap.price_impact".localized,
-                value: transaction.priceImpactString,
-                valueColor: transaction.priceImpactColor
             ))
         }
         feeLines = lines

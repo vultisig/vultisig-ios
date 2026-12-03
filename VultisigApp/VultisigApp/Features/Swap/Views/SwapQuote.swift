@@ -277,8 +277,10 @@ enum SwapQuote: Hashable {
         case .oneinch, .kyberswap, .lifi, .jupiter:
             return nil
         case .swapkit(let response, _, _):
-            guard let impact = response.meta.priceImpact else { return nil }
-            return Decimal(impact)
+            guard let impact = response.meta.priceImpact, impact.isFinite else { return nil }
+            // SwapKit reports priceImpact as outUSD / inUSD - 1 (negative == cost);
+            // negate once to match THORChain's positive-is-cost convention.
+            return -Decimal(impact)
         }
     }
 

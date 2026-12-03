@@ -177,13 +177,13 @@ enum JoinKeysignReviewPresentation {
                 value: Self.feeValue(swapFee)
             ))
         }
-        if !viewModel.priceImpactString.isEmpty {
-            feeLines.append(.init(
+        let priceImpact: SwapReviewSummary.FeeLine? = !viewModel.priceImpactString.isEmpty
+            ? .init(
                 label: "swap.price_impact".localized,
                 value: viewModel.priceImpactString,
                 valueColor: viewModel.priceImpactColor
-            ))
-        }
+            )
+            : nil
 
         return SwapReviewSummary(
             from: .init(
@@ -209,6 +209,7 @@ enum JoinKeysignReviewPresentation {
             limitTerms: nil,
             provider: (name: swap.providerDisplayName, logo: swap.providerName),
             slippage: nil,
+            priceImpact: priceImpact,
             totalFee: viewModel.getSwapTotalFee(),
             feeLines: feeLines,
             limitNetworkFee: nil,
