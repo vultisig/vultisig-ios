@@ -1335,7 +1335,6 @@
 "relaySendRejected" = "The relay rejected the message (status %d)";
 "remove" = "Remove";
 "removeCoinLP" = "Remove %@ LP";
-"removeLpChecksUnavailable" = "Could not confirm THORChain would accept this withdrawal. Please try again.";
 "removeLPDustAmountError" = "You need at least %@ to cover fees";
 "rename" = "Rename";
 "renameVault" = "Edit your vault name";

@@ -1335,7 +1335,6 @@
 "relaySendRejected" = "릴레이가 메시지를 거부했습니다(상태 %d)";
 "remove" = "제거";
 "removeCoinLP" = "%@ LP 제거";
-"removeLpChecksUnavailable" = "THORChain이 이 출금을 받을지 확인할 수 없습니다. 다시 시도해 주세요.";
 "removeLPDustAmountError" = "수수료를 충당하려면 %@ 이상이 필요합니다";
 "rename" = "이름 변경";
 "renameVault" = "볼트 이름 편집";

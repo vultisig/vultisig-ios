@@ -1335,7 +1335,6 @@
 "relaySendRejected" = "Poslužitelj za prijenos odbio je poruku (status %d)";
 "remove" = "Ukloni";
 "removeCoinLP" = "Ukloni %@ LP";
-"removeLpChecksUnavailable" = "Nije moguće potvrditi da će THORChain prihvatiti ovo povlačenje. Pokušajte ponovno.";
 "removeLPDustAmountError" = "Trebate najmanje %@ za pokrivanje naknada";
 "rename" = "Preimenuj";
 "renameVault" = "Uredite naziv svog trezora";

@@ -2,11 +2,10 @@
 //  ThorchainLPDepositChecks.swift
 //  VultisigApp
 //
-//  The THORChain LP refusals that need more than the inbound route: a pool
-//  whose deposits mimir has paused, a THORChain-native pool while THORChain is
-//  halted, its LP paused or its trading halted, a paired add the vault's LP
+//  The THORChain LP add refusals that need more than the inbound route: an
+//  external pool whose deposits mimir has paused, a paired add the vault's LP
 //  record cannot take, and an amount under the chain's dust threshold.
-//  THORChain refunds the first three minus fees and silently keeps the last.
+//  THORChain refunds the first two minus fees and silently keeps the last.
 //
 
 import BigInt
@@ -23,15 +22,12 @@ struct ThorchainLPDepositReads {
     let mimir: @Sendable (_ key: String) async throws -> Int
     /// The record `runeAddress` holds on `pool`.
     let liquidityProvider: @Sendable (_ pool: String, _ runeAddress: String) async throws -> THORChainLiquidityProviderResponse
-    /// THORChain's current block height, which a halt's mimir value is read against.
-    let blockHeight: @Sendable () async throws -> Int
 
     static let live = ThorchainLPDepositReads(
         mimir: { key in try await ThorchainService.shared.fetchMimirValue(key: key) },
         liquidityProvider: { pool, runeAddress in
             try await ThorchainService.shared.fetchLiquidityProvider(pool: pool, address: runeAddress)
-        },
-        blockHeight: { try await ThorchainService.shared.fetchBlockHeight() }
+        }
     )
 }
 
@@ -43,47 +39,9 @@ enum ThorchainLPDepositChecks {
     /// The chain prefix of THORChain's own pools (`THOR.TCY`, `THOR.RUJI`).
     static let thorchainPoolChain = "THOR"
 
-    private static let nodePauseKey = "NODEPAUSECHAINGLOBAL"
-
-    /// thornode's `IsLPPaused` and `IsChainHalted` for `chain`: all that
-    /// refuses a withdraw (`handler_withdraw.go`).
-    static func withdrawPauseKeys(chain: String) -> [String] {
-        [
-            "PAUSELP", "PAUSELP\(chain)", "HALTCHAINGLOBAL", nodePauseKey,
-            "HALT\(chain)CHAIN", "SOLVENCYHALT\(chain)CHAIN"
-        ]
-    }
-
-    /// An add to THORChain's own pools also stops on `IsTradingHalt`, where
-    /// `THOR.TCY` has its own trading halt.
-    static func thorchainPoolDepositPauseKeys(pool: String) -> [String] {
-        withdrawPauseKeys(chain: thorchainPoolChain)
-            + ["HALTTRADING", pool.uppercased() == "THOR.TCY" ? "HALTTCYTRADING" : "HALTTHORTRADING"]
-    }
-
     /// The chain a pool id names, uppercased: `BTC` for `BTC.BTC`.
     static func poolChain(of pool: String) -> String {
         String(pool.prefix { $0 != "." }).uppercased()
-    }
-
-    /// Whether any of `keys` halts at the current height. thornode pauses
-    /// chains until `NodePauseChainGlobal`'s height and halts everything else
-    /// from its key's height on (`keeper_halt.go`).
-    static func isAnyHaltActive(_ keys: [String], reads: ThorchainLPDepositReads) async throws -> Bool {
-        let height = try await reads.blockHeight()
-        guard height > 0 else { throw HelperError.runtimeError("No THORChain block height") }
-        let mimir = reads.mimir
-        return try await withThrowingTaskGroup(of: (String, Int).self) { group in
-            for key in keys {
-                group.addTask { (key, try await mimir(key)) }
-            }
-            for try await (key, value) in group
-            where key == nodePauseKey ? value >= height : value > 0 && value <= height {
-                group.cancelAll()
-                return true
-            }
-            return false
-        }
     }
 
     /// Why THORChain would refund or ignore this paired add, localized, or nil
@@ -112,14 +70,11 @@ enum ThorchainLPDepositChecks {
         let runeAddress = isRuneSide ? coin.address : pairedAddress
         let assetAddress = isRuneSide ? pairedAddress : coin.address
         do {
-            async let poolPause = reads.mimir(depositPauseMimirKey(for: pool))
+            // An add to THORChain's own pools is a native `MsgDeposit`: if
+            // THORChain refuses it, the tx fails and nothing moves but the fee.
+            async let isPoolPaused = isThorchainPool ? false : reads.mimir(depositPauseMimirKey(for: pool)) > 0
             async let record = reads.liquidityProvider(pool, runeAddress)
-            // THORChain's own pools have no inbound address to publish their halts.
-            let isChainPaused = isThorchainPool
-                ? try await isAnyHaltActive(thorchainPoolDepositPauseKeys(pool: pool), reads: reads)
-                : false
-            let poolPauseValue = try await poolPause
-            if isChainPaused || poolPauseValue > 0 {
+            if try await isPoolPaused {
                 return String(format: "addLpPoolDepositsPaused".localized, pool)
             }
             return pairingRefusal(record: try await record, runeAddress: runeAddress, assetAddress: assetAddress, pool: pool)
@@ -205,15 +160,6 @@ extension ThorchainService {
             throw HelperError.runtimeError("Unreadable mimir \(key)")
         }
         return value
-    }
-
-    /// THORChain's current block height.
-    func fetchBlockHeight() async throws -> Int {
-        let response = try await httpClient.request(mainnet(.lastBlock), responseType: [LastBlockResponse].self)
-        guard let height = response.data.first?.thorchain, let blockHeight = Int(exactly: height) else {
-            throw HelperError.runtimeError("Unreadable THORChain block height")
-        }
-        return blockHeight
     }
 
     /// The record `address` holds on `pool`; thornode answers an address with

@@ -1335,7 +1335,6 @@
 "relaySendRejected" = "O relay rejeitou a mensagem (status %d)";
 "remove" = "Remover";
 "removeCoinLP" = "Remover %@ LP";
-"removeLpChecksUnavailable" = "Não foi possível confirmar que a THORChain aceitará este saque. Tente novamente.";
 "removeLPDustAmountError" = "Você precisa de pelo menos %@ para cobrir as taxas";
 "rename" = "Renomear";
 "renameVault" = "Editar o nome do seu cofre";

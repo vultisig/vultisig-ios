@@ -111,8 +111,7 @@ extension LPDepositDestination {
 /// equivalent, so closing this belongs in a gate shared by the whole
 /// FunctionCall tail rather than here. It also reads only the per-chain flags
 /// the inbound endpoint publishes; the per-pool mimir pause, the vault's LP
-/// record, the dust threshold and THORChain's own pools are
-/// `ThorchainLPDepositChecks`.
+/// record and the dust threshold are `ThorchainLPDepositChecks`.
 enum ThorchainLPDestinationResolver {
 
     /// The inbound-address read this resolution depends on. A closure rather
@@ -159,8 +158,8 @@ enum ThorchainLPDestinationResolver {
 
         // RUNE is refunded just like the asset while the pool's chain is
         // halted or paused, and only the pool id names that chain. THORChain's
-        // own pools have no inbound address; `ThorchainLPDepositChecks` reads
-        // their halt and pause from mimir.
+        // own pools have no inbound address; an add to them is a native
+        // `MsgDeposit` that fails for at most its fee if THORChain refuses it.
         let isRuneSide = coin.chain == .thorChain
         let poolChain = ThorchainLPDepositChecks.poolChain(of: pool)
         if isRuneSide, poolChain == ThorchainLPDepositChecks.thorchainPoolChain {

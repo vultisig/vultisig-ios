@@ -32,18 +32,19 @@ final class RemoveLPTransactionViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var validForm = false
 
-    private let reads: ThorchainLPDepositReads
+    private let fetchInboundAddresses: ThorchainLPDestinationResolver.InboundAddressFetch
 
     init(
         coin: Coin,
         vault: Vault,
         position: LPPosition,
-        reads: ThorchainLPDepositReads = .live
+        fetchInboundAddresses: @escaping ThorchainLPDestinationResolver.InboundAddressFetch
+            = ThorchainLPDestinationResolver.live
     ) {
         self.coin = coin
         self.vault = vault
         self.position = position
-        self.reads = reads
+        self.fetchInboundAddresses = fetchInboundAddresses
     }
 
     var transactionBuilder: TransactionBuilder? {
@@ -58,8 +59,11 @@ final class RemoveLPTransactionViewModel: ObservableObject {
         )
     }
 
-    /// The builder, once a THORChain withdraw is confirmed not to be refused
-    /// for its pool's chain. This is the Continue path.
+    /// The builder, unless THORChain has paused LP actions on the pool's
+    /// chain (`chain_lp_actions_paused`, thornode's `IsLPPaused`). Any other
+    /// refusal fails the native tx for at most its fee, so it is not checked
+    /// here, and a failed read lets the withdraw through. THORChain's own
+    /// pools have no inbound address and skip the check. This is the Continue path.
     @MainActor
     func prepareTransactionBuilder() async -> TransactionBuilder? {
         guard !isLoading, let builder = transactionBuilder, let poolName = position.poolName else { return nil }
@@ -70,24 +74,12 @@ final class RemoveLPTransactionViewModel: ObservableObject {
         withdrawRefusal = nil
 
         let poolChain = ThorchainLPDepositChecks.poolChain(of: poolName)
-        guard poolChain.isNotEmpty, poolName.contains(".") else {
-            withdrawRefusal = "removeLpChecksUnavailable".localized
+        let inbound = await fetchInboundAddresses(true).first { $0.chain.uppercased() == poolChain }
+        guard inbound?.chain_lp_actions_paused != true else {
+            withdrawRefusal = String(format: "inboundPaused".localized, poolChain)
             return nil
         }
-        do {
-            let keys = ThorchainLPDepositChecks.withdrawPauseKeys(chain: poolChain)
-            let isPaused = try await ThorchainLPDepositChecks.isAnyHaltActive(keys, reads: reads)
-            guard !isPaused else {
-                withdrawRefusal = String(format: "inboundPaused".localized, poolChain)
-                return nil
-            }
-            return builder
-        } catch {
-            if !Task.isCancelled {
-                withdrawRefusal = "removeLpChecksUnavailable".localized
-            }
-            return nil
-        }
+        return builder
     }
 
     func onLoad() {

@@ -1335,7 +1335,6 @@
 "relaySendRejected" = "Der Relay-Server hat die Nachricht abgelehnt (Status %d)";
 "remove" = "Entfernen";
 "removeCoinLP" = "%@ LP entfernen";
-"removeLpChecksUnavailable" = "Es konnte nicht bestätigt werden, dass THORChain diese Auszahlung annimmt. Bitte versuche es erneut.";
 "removeLPDustAmountError" = "Sie benötigen mindestens %@, um Gebühren zu decken";
 "rename" = "Umbenennen";
 "renameVault" = "Tresornamen bearbeiten";

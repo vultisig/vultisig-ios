@@ -87,6 +87,7 @@ enum AddLPFixture {
         address: String,
         router: String?,
         halted: Bool = false,
+        tradingPaused: Bool = false,
         lpActionsPaused: Bool = false
     ) -> InboundAddress {
         InboundAddress(
@@ -94,8 +95,8 @@ enum AddLPFixture {
             address: address,
             router: router,
             halted: halted,
-            global_trading_paused: false,
-            chain_trading_paused: false,
+            global_trading_paused: tradingPaused,
+            chain_trading_paused: tradingPaused,
             chain_lp_actions_paused: lpActionsPaused,
             gas_rate: "10",
             gas_rate_units: "gwei",
@@ -124,8 +125,6 @@ enum AddLPFixture {
      "luvi_deposit_value": "0", "luvi_redeem_value": "0", "luvi_growth_pct": "0"}
     """
 
-    static let blockHeight = 1_000
-
     /// No mimir pause on the pool and no LP record for the vault.
     static let openPoolReads = ThorchainLPDepositReads(
         mimir: { _ in -1 },
@@ -134,16 +133,14 @@ enum AddLPFixture {
                 THORChainLiquidityProviderResponse.self,
                 from: Data(noLiquidityProviderRecord.utf8)
             )
-        },
-        blockHeight: { AddLPFixture.blockHeight }
+        }
     )
 
     /// `openPoolReads` with these mimir keys set.
     static func reads(mimir values: [String: Int]) -> ThorchainLPDepositReads {
         ThorchainLPDepositReads(
             mimir: { key in values[key] ?? -1 },
-            liquidityProvider: openPoolReads.liquidityProvider,
-            blockHeight: openPoolReads.blockHeight
+            liquidityProvider: openPoolReads.liquidityProvider
         )
     }
 

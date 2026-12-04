@@ -1335,7 +1335,6 @@
 "relaySendRejected" = "中继服务器拒绝了消息（状态 %d）";
 "remove" = "移除";
 "removeCoinLP" = "移除 %@ LP";
-"removeLpChecksUnavailable" = "无法确认 THORChain 是否会接受此提取，请重试。";
 "removeLPDustAmountError" = "您至少需要 %@ 来支付费用";
 "rename" = "重命名";
 "renameVault" = "编辑您的保险库名称";
