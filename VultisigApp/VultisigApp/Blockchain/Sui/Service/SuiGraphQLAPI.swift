@@ -82,6 +82,19 @@ enum SuiGraphQLDocument {
     /// Replaces `suix_getReferenceGasPrice`.
     static let referenceGasPrice = "query { epoch { referenceGasPrice } }"
 
+    /// Address balances (SIP-58) of SUI and of the sent coin, plus the epoch
+    /// and chain an address-balance transaction is bound to.
+    static let addressBalanceSendContext = """
+    query getAddressBalanceSendContext($owner: SuiAddress!, $coinType: String!) {
+      chainIdentifier
+      epoch { epochId }
+      address(address: $owner) {
+        gas: balance(coinType: "\(SuiConstants.nativeCoinType)") { addressBalance }
+        coin: balance(coinType: $coinType) { addressBalance }
+      }
+    }
+    """
+
     /// Replaces `suix_getAllCoins`. Filtered to `0x2::coin::Coin` so the
     /// connection returns coin objects only — no NFTs — and paginated.
     static let allCoins = """

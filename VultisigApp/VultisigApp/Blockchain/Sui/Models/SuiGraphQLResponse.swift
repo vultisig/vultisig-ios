@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import BigInt
 
 /// A Sui GraphQL envelope.
 ///
@@ -130,6 +131,52 @@ struct SuiEpochData: Decodable {
 
     struct Epoch: Decodable {
         let referenceGasPrice: String?
+    }
+}
+
+struct SuiAddressBalanceSendContextData: Decodable {
+    let chainIdentifier: String?
+    let epoch: Epoch?
+    let address: Owner?
+
+    struct Epoch: Decodable {
+        let epochId: UInt64?
+    }
+
+    struct Owner: Decodable {
+        let gas: Balance?
+        let coin: Balance?
+    }
+
+    struct Balance: Decodable {
+        let addressBalance: String?
+    }
+
+    /// Fails closed on every absent field except a `null` balance, which is
+    /// the node's answer for a coin type the address never held.
+    func context() throws -> SuiAddressBalanceContext {
+        guard let chainIdentifier, !chainIdentifier.isEmpty,
+              let epochId = epoch?.epochId,
+              let address else {
+            throw SuiRPCError.incompleteResponse("address-balance send context is missing chain, epoch or address")
+        }
+        return SuiAddressBalanceContext(
+            chainIdentifier: chainIdentifier,
+            epoch: epochId,
+            suiAddressBalance: try Self.amount(address.gas),
+            coinAddressBalance: try Self.amount(address.coin)
+        )
+    }
+
+    private static func amount(_ balance: Balance?) throws -> BigInt {
+        guard let balance else { return .zero }
+        guard let raw = balance.addressBalance else {
+            throw SuiRPCError.incompleteResponse("balance object without an addressBalance")
+        }
+        guard let value = BigInt(raw), value >= .zero else {
+            throw SuiBalanceError.unparseableBalance(raw)
+        }
+        return value
     }
 }
 
