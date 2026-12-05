@@ -98,18 +98,12 @@ struct SwapKitService {
             return best
         } catch HTTPError.statusCode(_, let data) {
             if let error = SwapKitError.from(httpData: data) {
-                // SwapKit collapses "amount below provider minimum" and
-                // "pair not supported" into a single byte-identical 404
-                // `noRoutesFound` envelope. Cross-check the cached
-                // `/v3/providers` snapshot: if a non-filtered provider
-                // enables both chains, the pair IS structurally supported
-                // and the failure must be amount-related — re-classify so
-                // the view layer can show "Amount Too Small" instead of
-                // the misleading "No routes available for this pair".
+                // `noRoutesFound` is also SwapKit's answer to an amount under the
+                // provider minimum; a shared provider means that is the cause.
                 if case .noRoutesFound = error,
-                   await providerCache.isPairSupported(
-                       fromChain: fromCoin.chain,
-                       toChain: toCoin.chain
+                   await assetCatalog.sharesProvider(
+                       SwapKitAssetKey(coin: fromCoin),
+                       SwapKitAssetKey(coin: toCoin)
                    ) {
                     throw SwapKitError.amountBelowProviderMinimum
                 }

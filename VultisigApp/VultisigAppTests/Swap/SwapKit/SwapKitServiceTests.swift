@@ -107,25 +107,20 @@ final class SwapKitServiceTests: XCTestCase {
     // MARK: - noRoutesFound disambiguation
 
     /// SwapKit's `/v3/quote` 404 envelope is byte-identical for "amount below
-    /// the provider's minimum" and "pair not supported". When the cached
-    /// providers snapshot reports the pair as structurally supported, the
-    /// service must re-classify so the view layer can surface "Amount Too
-    /// Small" instead of the misleading "No routes available for this pair".
+    /// the provider's minimum" and "pair not supported". When one provider's
+    /// catalogue lists both tokens, the service must re-classify so the view
+    /// layer can surface "Amount Too Small" instead of the misleading "No
+    /// routes available for this pair".
     func testFetchBestRoute_noRoutesFoundOnSupportedPair_reclassifiesToAmountBelowMinimum() async throws {
         let body = #"{"error":"noRoutesFound","message":"No routes found for BCH.BCH -> ETH.ETH","data":{"sellAsset":"BCH.BCH","buyAsset":"ETH.ETH"}}"#
         let data = try XCTUnwrap(body.data(using: .utf8))
         let client = NoRoutesHTTPClient(payload: data)
-        let cache = await Self.makeCacheWithSupportedPair(fromChain: .bitcoinCash, toChain: .ethereum)
         let fromCoin = Self.makeNativeCoin(.bitcoinCash, ticker: "BCH", decimals: 8)
         let toCoin = Self.makeNativeCoin(.ethereum, ticker: "ETH", decimals: 18)
         let catalog = await Self.makeCatalog(
-            entries: [(fromCoin, "BCH.BCH"), (toCoin, "ETH.ETH")]
+            entries: [(fromCoin, "BCH.BCH", ["NEAR"]), (toCoin, "ETH.ETH", ["NEAR", "ONEINCH"])]
         )
-        let service = SwapKitService(
-            httpClient: client,
-            providerCache: cache,
-            assetCatalog: catalog
-        )
+        let service = SwapKitService(httpClient: client, assetCatalog: catalog)
 
         do {
             _ = try await service.fetchBestRoute(
@@ -140,41 +135,20 @@ final class SwapKitServiceTests: XCTestCase {
         }
     }
 
-    /// Pair the cache reports as unsupported must keep the literal
-    /// `noRoutesFound` — the heuristic must not degrade the genuinely
-    /// unsupported-pair message.
-    func testFetchBestRoute_noRoutesFoundOnUnsupportedPair_keepsNoRoutesFound() async throws {
+    /// No provider lists both tokens (live case: NEAR enables BSC but only
+    /// PancakeSwap lists BSC.CAKE), so no amount routes and the literal
+    /// `noRoutesFound` must stay — "Amount Too Small" would send the user
+    /// after a larger amount that never routes.
+    func testFetchBestRoute_noRoutesFoundOnTokensWithNoSharedProvider_keepsNoRoutesFound() async throws {
         let body = #"{"error":"noRoutesFound","message":"No routes found","data":{}}"#
         let data = try XCTUnwrap(body.data(using: .utf8))
         let client = NoRoutesHTTPClient(payload: data)
-        // Snapshot contains a non-filtered provider that enables ONLY
-        // bitcoincash — never ethereum — so the pair predicate returns false.
-        let cache = SwapKitProviderCache()
-        await cache.setSnapshot(SwapKitProvidersSnapshot(
-            providers: [
-                SwapKitProvider(
-                    name: "NARROW",
-                    provider: "NARROW",
-                    displayName: nil,
-                    displayNameLong: nil,
-                    count: 1,
-                    enabledChainIds: [SwapKitChainIDMapper.swapKitChainId(for: .bitcoinCash)],
-                    supportedChainIds: nil,
-                    supportedActions: nil
-                )
-            ],
-            fetchedAt: Date()
-        ))
         let fromCoin = Self.makeNativeCoin(.bitcoinCash, ticker: "BCH", decimals: 8)
         let toCoin = Self.makeNativeCoin(.ethereum, ticker: "ETH", decimals: 18)
         let catalog = await Self.makeCatalog(
-            entries: [(fromCoin, "BCH.BCH"), (toCoin, "ETH.ETH")]
+            entries: [(fromCoin, "BCH.BCH", ["NEAR"]), (toCoin, "ETH.ETH", ["PANCAKESWAP"])]
         )
-        let service = SwapKitService(
-            httpClient: client,
-            providerCache: cache,
-            assetCatalog: catalog
-        )
+        let service = SwapKitService(httpClient: client, assetCatalog: catalog)
 
         do {
             _ = try await service.fetchBestRoute(
@@ -195,17 +169,12 @@ final class SwapKitServiceTests: XCTestCase {
         let body = #"{"error":"apiKeyInvalid","message":"API key invalid"}"#
         let data = try XCTUnwrap(body.data(using: .utf8))
         let client = NoRoutesHTTPClient(payload: data)
-        let cache = await Self.makeCacheWithSupportedPair(fromChain: .bitcoinCash, toChain: .ethereum)
         let fromCoin = Self.makeNativeCoin(.bitcoinCash, ticker: "BCH", decimals: 8)
         let toCoin = Self.makeNativeCoin(.ethereum, ticker: "ETH", decimals: 18)
         let catalog = await Self.makeCatalog(
-            entries: [(fromCoin, "BCH.BCH"), (toCoin, "ETH.ETH")]
+            entries: [(fromCoin, "BCH.BCH", ["NEAR"]), (toCoin, "ETH.ETH", ["NEAR"])]
         )
-        let service = SwapKitService(
-            httpClient: client,
-            providerCache: cache,
-            assetCatalog: catalog
-        )
+        let service = SwapKitService(httpClient: client, assetCatalog: catalog)
 
         do {
             _ = try await service.fetchBestRoute(
@@ -224,7 +193,7 @@ final class SwapKitServiceTests: XCTestCase {
         let client = RequestCountingHTTPClient()
         let catalog = SwapKitAssetCatalog()
         await catalog.setSnapshot(
-            SwapKitAssetCatalogSnapshot(buckets: [:], identifiers: [:])
+            SwapKitAssetCatalogSnapshot(buckets: [:], identifiers: [:], providers: [:], unreadProviderChainIds: [])
         )
         let service = SwapKitService(httpClient: client, assetCatalog: catalog)
 
@@ -246,39 +215,25 @@ final class SwapKitServiceTests: XCTestCase {
         return Coin(asset: meta, address: "test-address-\(ticker)", hexPublicKey: "")
     }
 
-    private static func makeCacheWithSupportedPair(fromChain: Chain, toChain: Chain) async -> SwapKitProviderCache {
-        let cache = SwapKitProviderCache()
-        let snapshot = SwapKitProvidersSnapshot(
-            providers: [
-                SwapKitProvider(
-                    name: "NEAR",
-                    provider: "NEAR",
-                    displayName: nil,
-                    displayNameLong: nil,
-                    count: 1,
-                    enabledChainIds: [
-                        SwapKitChainIDMapper.swapKitChainId(for: fromChain),
-                        SwapKitChainIDMapper.swapKitChainId(for: toChain)
-                    ],
-                    supportedChainIds: nil,
-                    supportedActions: nil
-                )
-            ],
-            fetchedAt: Date()
-        )
-        await cache.setSnapshot(snapshot)
-        return cache
-    }
-
+    /// Each entry is a coin, its SwapKit identifier and the providers whose
+    /// catalogue lists it.
     private static func makeCatalog(
-        entries: [(Coin, String)]
+        entries: [(Coin, String, Set<String>)]
     ) async -> SwapKitAssetCatalog {
-        let identifiers = Dictionary(uniqueKeysWithValues: entries.map { coin, identifier in
+        let identifiers = Dictionary(uniqueKeysWithValues: entries.map { coin, identifier, _ in
             (SwapKitAssetKey(coin: coin), Set([identifier]))
+        })
+        let providers = Dictionary(uniqueKeysWithValues: entries.map { coin, _, providers in
+            (SwapKitAssetKey(coin: coin), providers)
         })
         let catalog = SwapKitAssetCatalog()
         await catalog.setSnapshot(
-            SwapKitAssetCatalogSnapshot(buckets: [:], identifiers: identifiers)
+            SwapKitAssetCatalogSnapshot(
+                buckets: [:],
+                identifiers: identifiers,
+                providers: providers,
+                unreadProviderChainIds: []
+            )
         )
         return catalog
     }
