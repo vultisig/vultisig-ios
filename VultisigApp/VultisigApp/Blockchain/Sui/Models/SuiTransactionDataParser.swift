@@ -21,35 +21,23 @@ struct SuiTransactionDataSummary: Equatable {
     var inputCount: Int { inputs.count }
     var commandCount: Int { commands.count }
 
-    /// Recipient and raw amount when this PTB is a plain coin transfer of `coin`
-    /// whose bytes directly state both values: a bare `redeem_funds<T> + TransferObjects`
-    /// from the sender's address balance, or `SplitCoins(Pure u64) + TransferObjects`
-    /// (optionally preceded by `redeem_funds<T>` / `MergeCoins`). Returns `nil` for
-    /// any other shape or mismatched withdrawal coin type/source.
+    /// Recipient and raw amount when the BCS bytes prove the full transfer graph
+    /// and asset type: a bare `redeem_funds<T> + TransferObjects` from the
+    /// sender's address balance, or `SplitCoins(target, [Pure u64])` immediately
+    /// before `TransferObjects([NestedResult(split, 0)], Pure addr)` where every
+    /// prior command feeds `target` and either a `FundsWithdrawal(sender)` proves
+    /// `T` matches `coin` or `target == .gasCoin` with `coin.isNativeToken`.
     func singleTransfer(for coin: Coin) -> (recipient: String, amount: UInt64)? {
         guard case let .transferObjects(objects, addressArg)? = commands.last,
               objects.count == 1,
               let recipient = pureAddress(at: addressArg) else {
             return nil
         }
-        let prefix = commands.dropLast()
-        let onlyTransferShapes = prefix.allSatisfy { command in
-            switch command {
-            case .mergeCoins, .splitCoins:
-                return true
-            case let .moveCall(package, module, function, _, _):
-                return SuiCoinType.normalize(package) == "0x2" && module == "coin" && function == "redeem_funds"
-            default:
-                return false
-            }
-        }
-        let splits = prefix.filter { if case .splitCoins = $0 { return true }; return false }
-        guard onlyTransferShapes, splits.count <= 1 else { return nil }
 
-        let withdrawals: [(amount: UInt64, coinType: String, source: SuiPtbInput.FundsWithdrawalSource)] =
-            inputs.compactMap { input in
+        let withdrawals: [(index: Int, amount: UInt64, coinType: String, source: SuiPtbInput.FundsWithdrawalSource)] =
+            inputs.enumerated().compactMap { idx, input in
                 guard case let .fundsWithdrawal(amount, coinType, source) = input else { return nil }
-                return (amount, coinType, source)
+                return (idx, amount, coinType, source)
             }
         guard withdrawals.count <= 1, withdrawals.allSatisfy({ $0.source == .sender }) else {
             return nil
@@ -58,28 +46,68 @@ struct SuiTransactionDataSummary: Equatable {
             isNativeToken: coin.isNativeToken,
             contractAddress: coin.contractAddress
         )
-        if let withdrawal = withdrawals.first, !SuiCoinType.matches(withdrawal.coinType, expectedType) {
-            return nil
-        }
 
-        let amount: UInt64
         switch objects[0] {
         case .result(let index):
-            guard commands.count == 2, index == 0, let withdrawal = withdrawals.first else { return nil }
-            amount = withdrawal.amount
+            guard commands.count == 2,
+                  index == 0,
+                  let withdrawal = withdrawals.first,
+                  SuiCoinType.matches(withdrawal.coinType, expectedType),
+                  isMatchingRedeemFunds(commands[0], withdrawalIndex: withdrawal.index, coinType: withdrawal.coinType)
+            else { return nil }
+            return (recipient, withdrawal.amount)
+
         case .nestedResult(let commandIndex, let resultIndex):
+            let splitIndex = commands.count - 2
             guard resultIndex == 0,
-                  commandIndex < commands.count,
-                  case let .splitCoins(_, amounts) = commands[commandIndex],
+                  commandIndex == splitIndex,
+                  splitIndex >= 0,
+                  case let .splitCoins(targetCoin, amounts) = commands[splitIndex],
                   amounts.count == 1,
                   let splitAmount = pureU64(at: amounts[0]) else {
                 return nil
             }
-            amount = splitAmount
+            let prefix = commands.prefix(splitIndex)
+            if let withdrawal = withdrawals.first {
+                guard prefix.count == 2,
+                      SuiCoinType.matches(withdrawal.coinType, expectedType),
+                      isMatchingRedeemFunds(prefix[0], withdrawalIndex: withdrawal.index, coinType: withdrawal.coinType),
+                      case let .mergeCoins(dest, sources) = prefix[1],
+                      dest == targetCoin,
+                      sources.contains(.result(index: 0)),
+                      sources.allSatisfy({
+                          if case .result(index: 0) = $0 { return true }
+                          if case .input = $0 { return true }
+                          return false
+                      }) else { return nil }
+                return (recipient, splitAmount)
+            }
+            guard prefix.count <= 1 else { return nil }
+            if let merge = prefix.first {
+                guard case let .mergeCoins(dest, sources) = merge,
+                      dest == targetCoin,
+                      sources.allSatisfy({ if case .input = $0 { return true }; return false }) else {
+                    return nil
+                }
+            }
+            guard targetCoin == .gasCoin, coin.isNativeToken else { return nil }
+            return (recipient, splitAmount)
+
         default:
             return nil
         }
-        return (recipient, amount)
+    }
+
+    private func isMatchingRedeemFunds(_ command: SuiCommand, withdrawalIndex: Int, coinType: String) -> Bool {
+        guard case let .moveCall(package, module, function, typeArguments, arguments) = command else {
+            return false
+        }
+        return SuiCoinType.normalize(package) == "0x2"
+            && module == "coin"
+            && function == "redeem_funds"
+            && typeArguments.count == 1
+            && SuiCoinType.matches(typeArguments[0], coinType)
+            && arguments == [.input(index: withdrawalIndex)]
     }
 
     private func pureAddress(at argument: SuiArgument) -> String? {
@@ -458,12 +486,14 @@ enum SuiTransactionDataParser {
 
     // MARK: - TypeTag
 
-    private static func readTypeTagVector(_ reader: inout BCSReader) -> [String]? {
-        guard let count = reader.readCount() else { return nil }
+    private static let maxTypeTagDepth = 32
+
+    private static func readTypeTagVector(_ reader: inout BCSReader, depth: Int = 0) -> [String]? {
+        guard depth < maxTypeTagDepth, let count = reader.readCount() else { return nil }
         var tags: [String] = []
         tags.reserveCapacity(count)
         for _ in 0..<count {
-            guard let tag = readTypeTag(&reader) else { return nil }
+            guard let tag = readTypeTag(&reader, depth: depth + 1) else { return nil }
             tags.append(tag)
         }
         return tags
@@ -487,8 +517,8 @@ enum SuiTransactionDataParser {
     /// Recursively decodes a `TypeTag` into its canonical
     /// `addr::module::Name<...>` string form (matching the Windows
     /// `typeArguments` strings).
-    private static func readTypeTag(_ reader: inout BCSReader) -> String? {
-        guard let variant = reader.readULEB128() else { return nil }
+    private static func readTypeTag(_ reader: inout BCSReader, depth: Int = 0) -> String? {
+        guard depth < maxTypeTagDepth, let variant = reader.readULEB128() else { return nil }
         switch variant {
         case 0: return "bool"
         case 1: return "u8"
@@ -497,10 +527,10 @@ enum SuiTransactionDataParser {
         case 4: return "address"
         case 5: return "signer"
         case 6:
-            guard let inner = readTypeTag(&reader) else { return nil }
+            guard let inner = readTypeTag(&reader, depth: depth + 1) else { return nil }
             return "vector<\(inner)>"
         case 7:
-            return readStructTag(&reader)
+            return readStructTag(&reader, depth: depth + 1)
         case 8: return "u16"
         case 9: return "u32"
         case 10: return "u256"
@@ -510,11 +540,12 @@ enum SuiTransactionDataParser {
 
     /// StructTag { address, module: String, name: String,
     /// type_params: Vec<TypeTag> }.
-    private static func readStructTag(_ reader: inout BCSReader) -> String? {
-        guard let address = reader.readAddressHex(),
+    private static func readStructTag(_ reader: inout BCSReader, depth: Int = 0) -> String? {
+        guard depth < maxTypeTagDepth,
+              let address = reader.readAddressHex(),
               let module = reader.readString(),
               let name = reader.readString(),
-              let typeParams = readTypeTagVector(&reader) else { return nil }
+              let typeParams = readTypeTagVector(&reader, depth: depth + 1) else { return nil }
         let base = "\(address)::\(module)::\(name)"
         guard !typeParams.isEmpty else { return base }
         return "\(base)<\(typeParams.joined(separator: ", "))>"

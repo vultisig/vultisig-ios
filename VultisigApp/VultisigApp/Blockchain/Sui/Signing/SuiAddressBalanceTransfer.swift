@@ -139,21 +139,22 @@ enum SuiAddressBalanceTransfer {
         return writer.data
     }
 
-    /// The PTB inputs and commands: redeem, merge, optional split, transfer.
+    /// The PTB inputs and commands: redeem, merge, split (whenever owned objects
+    /// participate so the signed bytes state the exact transfer amount), transfer.
     private static func programmableTransaction(
         plan: SuiAddressBalancePlan,
         recipient: Data,
         amount: BigInt
     ) throws -> (inputs: [Data], commands: [Data]) {
-        let typeTag = try structTag(plan.coinType)
         var inputs: [Data] = []
         var commands: [Data] = []
         var redeemed: [Argument] = []
         var owned: [Argument] = []
 
         if plan.withdrawal > .zero {
-            inputs.append(fundsWithdrawal(amount: try u64(plan.withdrawal), typeTag: typeTag))
-            commands.append(redeemFunds(typeTag: typeTag, withdrawal: .input(0)))
+            let tag = try typeTag(plan.coinType)
+            inputs.append(fundsWithdrawal(amount: try u64(plan.withdrawal), typeTag: tag))
+            commands.append(redeemFunds(typeTag: tag, withdrawal: .input(0)))
             redeemed.append(.result(0))
         }
         for coin in plan.ownedCoins {
@@ -169,7 +170,7 @@ enum SuiAddressBalanceTransfer {
         }
 
         var transferred = destination
-        if plan.ownedTotal + plan.withdrawal > amount {
+        if !plan.ownedCoins.isEmpty {
             inputs.append(pure(u64Bytes(try u64(amount))))
             commands.append(splitCoins(coin: destination, amount: .input(UInt16(inputs.count - 1))))
             transferred = .nestedResult(UInt16(commands.count - 1), 0)
@@ -293,19 +294,94 @@ enum SuiAddressBalanceTransfer {
 
     private static let frameworkAddress = Data(repeating: 0, count: 31) + Data([2])
 
-    /// `TypeTag::Struct` for a non-generic `address::module::Name` coin type.
-    private static func structTag(_ coinType: String) throws -> Data {
-        let parts = coinType.components(separatedBy: "::")
-        guard parts.count == 3, !coinType.contains("<"), !parts[1].isEmpty, !parts[2].isEmpty else {
-            throw HelperError.runtimeError("Unsupported Sui coin type for an address-balance send: \(coinType)")
+    private static let maxTypeTagDepth = 8
+    private static let primitiveTypeTags: [String: Int] = [
+        "bool": 0, "u8": 1, "u64": 2, "u128": 3, "address": 4,
+        "signer": 5, "u16": 8, "u32": 9, "u256": 10
+    ]
+
+    /// Encodes a Move `TypeTag` (primitive, `vector<T>`, or generic `address::module::Name<...>`).
+    private static func typeTag(_ raw: String, depth: Int = 0) throws -> Data {
+        guard depth < maxTypeTagDepth else {
+            throw HelperError.runtimeError("Sui coin type nested too deeply: \(raw)")
+        }
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let primitive = primitiveTypeTags[text] {
+            var writer = SuiBCSWriter()
+            writer.uleb128(primitive)
+            return writer.data
+        }
+        if text.hasPrefix("vector<"), text.hasSuffix(">") {
+            let inner = String(text.dropFirst(7).dropLast())
+            var writer = SuiBCSWriter()
+            writer.uleb128(6) // TypeTag::Vector
+            writer.raw(try typeTag(inner, depth: depth + 1))
+            return writer.data
+        }
+        let head: String
+        let params: [Data]
+        if let open = text.firstIndex(of: "<") {
+            guard text.hasSuffix(">") else {
+                throw HelperError.runtimeError("Malformed Sui coin type: \(raw)")
+            }
+            head = String(text[..<open]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let inner = String(text[text.index(after: open)..<text.index(before: text.endIndex)])
+            params = try splitTopLevelTypeArgs(inner).map { try typeTag($0, depth: depth + 1) }
+        } else {
+            guard !text.contains(">") else {
+                throw HelperError.runtimeError("Malformed Sui coin type: \(raw)")
+            }
+            head = text
+            params = []
+        }
+        let parts = head.components(separatedBy: "::")
+        guard parts.count == 3, !parts[1].isEmpty, !parts[2].isEmpty else {
+            throw HelperError.runtimeError("Unsupported Sui coin type for an address-balance send: \(raw)")
         }
         var writer = SuiBCSWriter()
         writer.uleb128(7) // TypeTag::Struct
         writer.raw(try address(parts[0]))
         writer.string(parts[1])
         writer.string(parts[2])
-        writer.uleb128(0) // type_params
+        writer.sequence(params)
         return writer.data
+    }
+
+    private static func splitTopLevelTypeArgs(_ inner: String) throws -> [String] {
+        var result: [String] = []
+        var current = ""
+        var angleDepth = 0
+        for ch in inner {
+            switch ch {
+            case "<":
+                angleDepth += 1
+                current.append(ch)
+            case ">":
+                angleDepth -= 1
+                guard angleDepth >= 0 else {
+                    throw HelperError.runtimeError("Unbalanced generic arguments in Sui type")
+                }
+                current.append(ch)
+            case "," where angleDepth == 0:
+                let item = current.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !item.isEmpty else {
+                    throw HelperError.runtimeError("Empty generic argument in Sui type")
+                }
+                result.append(item)
+                current = ""
+            default:
+                current.append(ch)
+            }
+        }
+        guard angleDepth == 0 else {
+            throw HelperError.runtimeError("Unbalanced generic arguments in Sui type")
+        }
+        let last = current.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !last.isEmpty else {
+            throw HelperError.runtimeError("Empty generic argument in Sui type")
+        }
+        result.append(last)
+        return result
     }
 
     /// `ObjectRef = (ObjectID, SequenceNumber, ObjectDigest)`.

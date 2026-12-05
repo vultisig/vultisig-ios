@@ -179,22 +179,10 @@ struct KeysignPayloadFactory {
             nonce: .random(in: .min ... .max)
         )
         let unsignedTxMsg = transaction.base64EncodedString()
-        do {
-            let (computationCost, storageCost) = try await sui.dryRunTransaction(transactionBytes: unsignedTxMsg)
-            let requiredBudget = SuiConstants.gasBudget(computationCost: computationCost, storageCost: storageCost)
-            guard requiredBudget <= gasBudget else {
-                throw HelperError.runtimeError("maxSendPlanChangedError".localized)
-            }
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch let error as SuiService.Errors {
-            if case .simulationFailed = error { throw error }
-        } catch let error as SuiRPCError {
-            throw error
-        } catch let error as HelperError {
-            throw error
-        } catch {
-            // Non-execution transport failure: allow signing at the quoted/fallback budget.
+        let (computationCost, storageCost) = try await sui.dryRunTransaction(transactionBytes: unsignedTxMsg)
+        let requiredBudget = SuiConstants.gasBudget(computationCost: computationCost, storageCost: storageCost)
+        guard requiredBudget <= gasBudget else {
+            throw HelperError.runtimeError("maxSendPlanChangedError".localized)
         }
         return SignSui(unsignedTxMsg: unsignedTxMsg)
     }

@@ -857,7 +857,8 @@ private extension BlockChainService {
                         ownedCoins: ownedCoins,
                         referenceGasPrice: referenceGasPrice,
                         amount: sendAmount,
-                        toAddress: toAddress ?? coin.address
+                        toAddress: toAddress ?? coin.address,
+                        sendMaxAmount: sendMaxAmount
                     )
                 }
             }
@@ -1292,17 +1293,18 @@ private extension BlockChainService {
         ownedCoins: [[String: String]],
         referenceGasPrice: BigInt,
         amount: BigInt,
-        toAddress: String
+        toAddress: String,
+        sendMaxAmount: Bool = false
     ) async throws -> BlockChainSpecific {
         let coinType = SuiCoinType.expectedType(isNativeToken: coin.isNativeToken, contractAddress: coin.contractAddress)
         let context = try await sui.getAddressBalanceSendContext(address: coin.address, coinType: coinType)
 
-        func plan(gasBudget: BigInt) throws -> SuiAddressBalancePlan {
+        func plan(sendAmount: BigInt, gasBudget: BigInt) throws -> SuiAddressBalancePlan {
             try SuiAddressBalanceTransfer.plan(
                 ownedCoins: ownedCoins,
                 isNativeToken: coin.isNativeToken,
                 contractAddress: coin.contractAddress,
-                amount: amount,
+                amount: sendAmount,
                 gasBudget: gasBudget,
                 context: context
             )
@@ -1312,34 +1314,43 @@ private extension BlockChainService {
         let defaultBudget = SuiConstants.defaultGasBudget
         let nativeOwned = ownedCoins.filter { SuiCoinType.isNative($0["coinType"] ?? .empty) }
         let maxSingleCoinGas = nativeOwned.map { SuiCoinType.balance(of: $0) }.max() ?? .zero
+        let ownedNativeSum = SuiAddressBalanceTransfer.total(SuiCoinType.selectInputCoins(nativeOwned, covering: amount))
+        let totalNative = ownedNativeSum + context.suiAddressBalance
         let headroom: BigInt
-        if coin.isNativeToken {
-            let ownedSum = SuiAddressBalanceTransfer.total(SuiCoinType.selectInputCoins(nativeOwned, covering: amount))
-            let totalHeadroom = max(BigInt.zero, ownedSum + context.suiAddressBalance - amount)
-            let addrHeadroom = max(BigInt.zero, context.suiAddressBalance - max(BigInt.zero, amount - ownedSum))
+        let effectiveAmount: BigInt
+        if coin.isNativeToken && sendMaxAmount {
+            headroom = min(max(context.suiAddressBalance, maxSingleCoinGas), max(BigInt.zero, totalNative - 1))
+            let cappedDraft = min(defaultBudget, headroom)
+            effectiveAmount = min(amount, max(BigInt.zero, totalNative - cappedDraft))
+        } else if coin.isNativeToken {
+            let totalHeadroom = max(BigInt.zero, totalNative - amount)
+            let addrHeadroom = max(BigInt.zero, context.suiAddressBalance - max(BigInt.zero, amount - ownedNativeSum))
             let usableSingleCoinGas = nativeOwned
                 .map { SuiCoinType.balance(of: $0) }
                 .filter { $0 <= totalHeadroom }
                 .max() ?? .zero
             headroom = max(addrHeadroom, usableSingleCoinGas)
+            effectiveAmount = amount
         } else {
             headroom = max(context.suiAddressBalance, maxSingleCoinGas)
+            effectiveAmount = amount
         }
         let draftBudget = min(defaultBudget, headroom)
-        guard draftBudget >= minGasBudget else {
+        guard draftBudget >= minGasBudget, effectiveAmount > .zero else {
             throw coin.isNativeToken
                 ? SuiSpendableCoinError.nativeSelectionCannotCoverAmountAndGas
                 : SuiSpendableCoinError.tokenSelectionCannotCoverGas
         }
 
-        var currentPlan = try plan(gasBudget: draftBudget)
+        var currentAmount = effectiveAmount
+        var currentPlan = try plan(sendAmount: currentAmount, gasBudget: draftBudget)
         var gasBudget = draftBudget
         for _ in 0..<3 {
             let simulated = try SuiAddressBalanceTransfer.transactionData(
                 plan: currentPlan,
                 sender: coin.address,
                 recipient: toAddress,
-                amount: amount,
+                amount: currentAmount,
                 referenceGasPrice: referenceGasPrice,
                 gasBudget: gasBudget,
                 context: context,
@@ -1365,11 +1376,15 @@ private extension BlockChainService {
                 )
                 nextBudget = SuiConstants.fallbackGasBudget
             }
-            let nextPlan = try plan(gasBudget: nextBudget)
+            let nextAmount = (coin.isNativeToken && sendMaxAmount)
+                ? min(amount, max(BigInt.zero, totalNative - nextBudget))
+                : effectiveAmount
+            let nextPlan = try plan(sendAmount: nextAmount, gasBudget: nextBudget)
             gasBudget = nextBudget
-            if nextPlan == currentPlan {
+            if nextPlan == currentPlan && nextAmount == currentAmount {
                 return .Sui(referenceGasPrice: referenceGasPrice, coins: [], gasBudget: gasBudget)
             }
+            currentAmount = nextAmount
             currentPlan = nextPlan
         }
         throw HelperError.runtimeError("maxSendPlanChangedError".localized)

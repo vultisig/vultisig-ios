@@ -88,12 +88,21 @@ final class SuiAddressBalanceTransferTests: XCTestCase {
         XCTAssertEqual(summary.inputs, [
             .fundsWithdrawal(amount: 600_000_000, coinType: Self.nativeLong, source: .sender),
             .object(kind: .immOrOwnedObject, objectId: objectId(0xa1), mutable: nil),
+            .pure(bytes: Data([0x00, 0xca, 0x9a, 0x3b, 0, 0, 0, 0])),
             .pure(bytes: try XCTUnwrap(Data(hexString: String(Self.recipient.dropFirst(2)))))
         ])
-        XCTAssertEqual(summary.commands.count, 3)
+        XCTAssertEqual(summary.commands.count, 4)
         XCTAssertEqual(summary.commands[1], .mergeCoins(destination: .input(index: 1), sources: [.result(index: 0)]))
-        XCTAssertEqual(summary.commands[2], .transferObjects(objects: [.input(index: 1)], address: .input(index: 2)))
+        XCTAssertEqual(summary.commands[2], .splitCoins(coin: .input(index: 1), amounts: [.input(index: 2)]))
+        XCTAssertEqual(
+            summary.commands[3],
+            .transferObjects(objects: [.nestedResult(commandIndex: 2, resultIndex: 0)], address: .input(index: 3))
+        )
         XCTAssertEqual(summary.gasPaymentCount, 0)
+        let sui = Coin(asset: TokensStore.Token.suiSUI, address: Self.sender, hexPublicKey: "")
+        let decodedTransfer = try XCTUnwrap(summary.singleTransfer(for: sui))
+        XCTAssertEqual(decodedTransfer.recipient, Self.recipient)
+        XCTAssertEqual(decodedTransfer.amount, 1_000_000_000)
     }
 
     func testTokenCoveredByOwnedCoinSplitsAmountAndPaysGasFromAddressBalance() throws {
