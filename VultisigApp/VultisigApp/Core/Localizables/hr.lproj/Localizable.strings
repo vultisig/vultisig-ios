@@ -16,9 +16,15 @@
 "addFolder" = "Dodaj mapu";
 "addFriendsReferral" = "Dodajte preporuku prijatelja";
 "addingToken" = "Dodavanje tokena";
+"addLpAmountBelowMinimum" = "THORChain ne priznaje depozite manje od %@.";
+"addLpChecksUnavailable" = "Nije moguće potvrditi da će THORChain prihvatiti ovaj depozit. Pokušajte ponovno.";
 "addLpDestinationUnavailable" = "Nije moguće utvrditi odredište uplate. Pokušajte ponovno.";
 "addLpNoDepositablePools" = "Nijedan pool ovog lanca ne sadrži imovinu iz ovog trezora.";
+"addLpPendingAddressMismatch" = "Depozit na čekanju u %@ čeka druge adrese, pa bi THORChain vratio ovaj depozit.";
+"addLpPoolDepositsPaused" = "Depoziti u pool %@ pauzirani su na THORChainu. Pokušajte kasnije.";
 "addLpPoolTitle" = "Pool";
+"addLpPositionHasNoAssetAddress" = "Vaša pozicija u %@ nema uparenu adresu imovine, pa bi THORChain vratio ovaj depozit.";
+"addLpPositionPairedElsewhere" = "Vaša pozicija u %@ uparena je s drugom adresom imovine, pa bi THORChain vratio ovaj depozit.";
 "addLpSelectPool" = "Odaberi pool";
 "addMemo" = "Dodaj MEMO";
 "addNewChainToVault1" = "Želite li dodati ";

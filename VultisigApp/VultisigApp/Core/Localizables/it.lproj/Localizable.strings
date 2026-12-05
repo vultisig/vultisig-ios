@@ -16,9 +16,15 @@
 "addFolder" = "Aggiungi cartella";
 "addFriendsReferral" = "Aggiungi un referral di amici";
 "addingToken" = "Aggiunta token...";
+"addLpAmountBelowMinimum" = "THORChain non accredita depositi inferiori a %@.";
+"addLpChecksUnavailable" = "Impossibile confermare che THORChain accetterà questo deposito. Riprova.";
 "addLpDestinationUnavailable" = "Impossibile determinare la destinazione del deposito. Riprova.";
 "addLpNoDepositablePools" = "Nessun pool di questa chain contiene un asset di questo vault.";
+"addLpPendingAddressMismatch" = "Un deposito in sospeso su %@ attende indirizzi diversi, quindi THORChain rimborserebbe questo deposito.";
+"addLpPoolDepositsPaused" = "I depositi nel pool %@ sono sospesi su THORChain. Riprova più tardi.";
 "addLpPoolTitle" = "Pool";
+"addLpPositionHasNoAssetAddress" = "La tua posizione %@ non ha un indirizzo asset abbinato, quindi THORChain rimborserebbe questo deposito.";
+"addLpPositionPairedElsewhere" = "La tua posizione %@ è abbinata a un altro indirizzo asset, quindi THORChain rimborserebbe questo deposito.";
 "addLpSelectPool" = "Seleziona un pool";
 "addMemo" = "Aggiungi MEMO";
 "addNewChainToVault1" = "Vuoi aggiungere ";

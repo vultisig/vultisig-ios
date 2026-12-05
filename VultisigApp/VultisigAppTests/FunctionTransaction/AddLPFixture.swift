@@ -87,6 +87,7 @@ enum AddLPFixture {
         address: String,
         router: String?,
         halted: Bool = false,
+        tradingPaused: Bool = false,
         lpActionsPaused: Bool = false
     ) -> InboundAddress {
         InboundAddress(
@@ -94,8 +95,8 @@ enum AddLPFixture {
             address: address,
             router: router,
             halted: halted,
-            global_trading_paused: false,
-            chain_trading_paused: false,
+            global_trading_paused: tradingPaused,
+            chain_trading_paused: tradingPaused,
             chain_lp_actions_paused: lpActionsPaused,
             gas_rate: "10",
             gas_rate_units: "gwei",
@@ -114,4 +115,70 @@ enum AddLPFixture {
     }
 
     static let healthyFetch: ThorchainLPDestinationResolver.InboundAddressFetch = { _ in healthyInbounds() }
+
+    // MARK: - Deposit checks
+
+    /// thornode's answer for an address with no record on the pool.
+    static let noLiquidityProviderRecord = """
+    {"asset": "BTC.BTC", "asset_address": "thor1none", "units": "0", "pending_rune": "0", "pending_asset": "0",
+     "rune_deposit_value": "0", "asset_deposit_value": "0", "rune_redeem_value": "0", "asset_redeem_value": "0",
+     "luvi_deposit_value": "0", "luvi_redeem_value": "0", "luvi_growth_pct": "0"}
+    """
+
+    /// No mimir pause on the pool and no LP record for the vault.
+    static let openPoolReads = ThorchainLPDepositReads(
+        mimir: { _ in -1 },
+        liquidityProvider: { _, _ in
+            try JSONDecoder().decode(
+                THORChainLiquidityProviderResponse.self,
+                from: Data(noLiquidityProviderRecord.utf8)
+            )
+        }
+    )
+
+    /// `openPoolReads` with these mimir keys set.
+    static func reads(mimir values: [String: Int]) -> ThorchainLPDepositReads {
+        ThorchainLPDepositReads(
+            mimir: { key in values[key] ?? -1 },
+            liquidityProvider: openPoolReads.liquidityProvider
+        )
+    }
+
+    /// A record as thornode returns it; a nil address is omitted, as thornode does.
+    static func liquidityProvider(
+        rune: String?,
+        asset: String?,
+        units: String,
+        pendingRune: String = "0",
+        pendingAsset: String = "0"
+    ) throws -> THORChainLiquidityProviderResponse {
+        var fields: [String: Any] = [
+            "asset": btcPool, "units": units, "pending_rune": pendingRune, "pending_asset": pendingAsset,
+            "rune_deposit_value": "0", "asset_deposit_value": "0", "rune_redeem_value": "0",
+            "asset_redeem_value": "0", "luvi_deposit_value": "0", "luvi_redeem_value": "0", "luvi_growth_pct": "0"
+        ]
+        fields["rune_address"] = rune
+        fields["asset_address"] = asset
+        return try JSONDecoder().decode(
+            THORChainLiquidityProviderResponse.self,
+            from: JSONSerialization.data(withJSONObject: fields)
+        )
+    }
+
+    static func inbound(chain: String, address: String, dustThreshold: String) -> InboundAddress {
+        InboundAddress(
+            chain: chain,
+            address: address,
+            router: nil,
+            halted: false,
+            global_trading_paused: false,
+            chain_trading_paused: false,
+            chain_lp_actions_paused: false,
+            gas_rate: "10",
+            gas_rate_units: "satsperbyte",
+            dust_threshold: dustThreshold,
+            outbound_fee: nil,
+            outbound_tx_size: nil
+        )
+    }
 }

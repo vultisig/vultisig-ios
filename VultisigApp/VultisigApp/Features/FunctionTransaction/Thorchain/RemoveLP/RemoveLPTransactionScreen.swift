@@ -41,6 +41,9 @@ struct RemoveLPTransactionScreen: View {
                     if let feeError = viewModel.feeError {
                         InfoBannerView(description: feeError, type: .error, leadingIcon: .triangleWarning)
                     }
+                    if let withdrawRefusal = viewModel.withdrawRefusal {
+                        InfoBannerView(description: withdrawRefusal, type: .error, leadingIcon: .triangleWarning)
+                    }
                 }
             }
         }
@@ -48,13 +51,16 @@ struct RemoveLPTransactionScreen: View {
             focusedFieldBinding = .amount
             viewModel.onLoad()
         }
+        .withLoading(isLoading: $viewModel.isLoading)
     }
 
     func onContinue() {
-        guard let transactionBuilder = viewModel.transactionBuilder else { return }
-        focusedFieldBinding = nil
-        focusedField = nil
-        onVerify(transactionBuilder)
+        Task {
+            guard let transactionBuilder = await viewModel.prepareTransactionBuilder() else { return }
+            focusedFieldBinding = nil
+            focusedField = nil
+            onVerify(transactionBuilder)
+        }
     }
 }
 
