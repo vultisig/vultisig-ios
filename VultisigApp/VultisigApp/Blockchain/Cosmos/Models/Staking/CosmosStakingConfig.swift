@@ -85,7 +85,7 @@ enum CosmosStakingConfig {
         // QBTC (post-quantum) is a Cosmos-SDK chain that signs with ML-DSA, not
         // secp256k1, so it takes the `CosmosStakingSignDataResolver.resolveMLDSA`
         // branch (NOT the secp256k1 `.resolve`): that branch skips the 33-byte
-        // secp256k1 pubkey guard and stamps `/cosmos.crypto.mldsa.PubKey`, then
+        // secp256k1 pubkey guard and stamps `/cosmos.crypto.mldsa65.PubKey`, then
         // shares the same `buildSignDirect` AuthInfo/TxBody path. `QBTCHelper`
         // consumes the resulting `signDirect` bytes verbatim. So QBTC's signed
         // gas / fee come from THIS entry via the resolver, same as the Terra

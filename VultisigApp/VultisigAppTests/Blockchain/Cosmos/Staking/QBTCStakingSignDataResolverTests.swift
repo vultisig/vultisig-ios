@@ -6,14 +6,15 @@
 //  post-quantum ML-DSA key, so it cannot ride the secp256k1
 //  `CosmosStakingSignDataResolver.resolve(...)` path — it uses `resolveMLDSA`,
 //  which skips the 33-byte secp256k1 guard and stamps
-//  `/cosmos.crypto.mldsa.PubKey` into AuthInfo. These tests lock down three
+//  `/cosmos.crypto.mldsa65.PubKey` and QBTC sign mode 1000 into AuthInfo. These tests lock down three
 //  things that must never drift on a wallet signing path:
 //
 //    1. Each msg body (`Msg{Delegate,Undelegate,BeginRedelegate,
 //       WithdrawDelegatorReward}`) the resolver produces equals the shared
 //       `CosmosStakingHelper.encode*` output byte-for-byte — proving QBTC has
 //       no divergent encoder.
-//    2. The AuthInfo carries the ML-DSA pubkey type URL, NOT secp256k1.
+//    2. The AuthInfo carries the ML-DSA-65 pubkey type URL, NOT secp256k1,
+//       and QBTC sign mode 1000, NOT SIGN_MODE_DIRECT.
 //    3. The TxBody/AuthInfo bytes round-trip through `QBTCHelper`'s signDirect
 //       consumption path to a deterministic SignDoc hash on both devices.
 //
@@ -36,10 +37,11 @@ final class QBTCStakingSignDataResolverTests: XCTestCase {
         // (the SignDoc-hash tests derive their hash from `signDirect.chainID`
         // directly, so they self-adjust).
         static let chainId = "qbtc"
-        static let mldsaPubKeyTypeURL = "/cosmos.crypto.mldsa.PubKey"
-        // ~1312-byte ML-DSA-44 pubkey — far larger than secp256k1's 33 bytes;
+        static let mldsaPubKeyTypeURL = "/cosmos.crypto.mldsa65.PubKey"
+        static let qbtcSignMode: UInt64 = 1000
+        // 1952-byte ML-DSA-65 pubkey — far larger than secp256k1's 33 bytes;
         // a deterministic all-0xAB fill keeps the AuthInfo bytes stable.
-        static let mldsaPubKeyHex = String(repeating: "ab", count: 1312)
+        static let mldsaPubKeyHex = String(repeating: "ab", count: 1952)
     }
 
     private static let validValidator = Bech32TestUtils.makeValoperAddress(hrp: "qbtcvaloper")
@@ -129,6 +131,19 @@ final class QBTCStakingSignDataResolverTests: XCTestCase {
         )
     }
 
+    func testAuthInfoCarriesQBTCSignMode() throws {
+        let signDirect = try Self.resolve(
+            .delegate(validator: Self.validValidator, denom: FX.denom, amount: FX.amount)
+        )
+        let authInfo = try XCTUnwrap(Data(base64Encoded: signDirect.authInfoBytes))
+        let fields = try Self.parseFields(authInfo)
+        let signerInfo = try Self.parseFields(try Self.bytes(field: 1, in: fields))
+        let modeInfo = try Self.parseFields(try Self.bytes(field: 2, in: signerInfo))
+        let single = try Self.parseFields(try Self.bytes(field: 1, in: modeInfo))
+        let mode = try XCTUnwrap(single.first { $0.tag == 1 && $0.wireType == 0 }?.varint)
+        XCTAssertEqual(mode, FX.qbtcSignMode, "QBTC verifies ML-DSA over SHA256(SignDoc) under sign mode 1000")
+    }
+
     func testAuthInfoEmbedsFullMldsaPubKeyBytes() throws {
         let signDirect = try Self.resolve(
             .delegate(validator: Self.validValidator, denom: FX.denom, amount: FX.amount)
@@ -153,7 +168,8 @@ final class QBTCStakingSignDataResolverTests: XCTestCase {
             gasLimit: entry.gasLimit,
             feeDenom: entry.feeDenom,
             feeAmount: entry.feeAmount,
-            pubKeyTypeURL: QBTCHelper.pubKeyTypeURL
+            pubKeyTypeURL: QBTCHelper.pubKeyTypeURL,
+            signMode: QBTCHelper.signMode
         )
         XCTAssertEqual(signDirect.authInfoBytes, expectedAuthInfo.base64EncodedString())
     }
@@ -271,7 +287,8 @@ final class QBTCStakingSignDataResolverTests: XCTestCase {
             gasLimit: entry.gasLimit * 3,
             feeDenom: entry.feeDenom,
             feeAmount: entry.feeAmount * 3,
-            pubKeyTypeURL: QBTCHelper.pubKeyTypeURL
+            pubKeyTypeURL: QBTCHelper.pubKeyTypeURL,
+            signMode: QBTCHelper.signMode
         )
         XCTAssertEqual(signDirect.authInfoBytes, expectedAuthInfo.base64EncodedString())
     }

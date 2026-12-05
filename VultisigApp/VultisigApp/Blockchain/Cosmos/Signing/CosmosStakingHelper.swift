@@ -32,10 +32,11 @@ enum CosmosStakingHelper {
     static let msgVoteTypeURL = "/cosmos.gov.v1beta1.MsgVote"
     static let pubKeyTypeURL = "/cosmos.crypto.secp256k1.PubKey"
 
-    /// Proto SignMode value for SIGN_MODE_DIRECT — the only mode the iOS
-    /// staking path uses. Amino sign-mode is reserved for legacy hardware
-    /// paths and not exercised here.
-    private static let signModeDirect: UInt64 = 1
+    /// Proto SignMode value for SIGN_MODE_DIRECT — the default for the
+    /// secp256k1 staking path. QBTC overrides it with `QBTCHelper.signMode`.
+    /// Amino sign-mode is reserved for legacy hardware paths and not
+    /// exercised here.
+    static let signModeDirect: UInt64 = 1
 
     struct SignDocArtifacts: Equatable {
         let bytes: Data
@@ -144,12 +145,13 @@ enum CosmosStakingHelper {
         return txBody
     }
 
-    /// Builds the `AuthInfo` for a single-signer tx in SIGN_MODE_DIRECT.
+    /// Builds the `AuthInfo` for a single-signer tx.
     ///
-    /// `pubKeyTypeURL` defaults to secp256k1 (the Terra path). QBTC passes the
-    /// ML-DSA URL (`/cosmos.crypto.mldsa.PubKey`) so the post-quantum signing
-    /// path reuses this single AuthInfo encoder rather than maintaining a
-    /// divergent copy — only the inner `Any` type URL differs by scheme.
+    /// `pubKeyTypeURL` and `signMode` default to secp256k1 and SIGN_MODE_DIRECT
+    /// (the Terra path). QBTC passes the ML-DSA-65 URL
+    /// (`/cosmos.crypto.mldsa65.PubKey`) and its custom sign mode 1000 so the
+    /// post-quantum signing path reuses this single AuthInfo encoder rather
+    /// than maintaining a divergent copy.
     ///
     /// AuthInfo wire shape: `{ signer_infos(1, repeated), fee(2) }`.
     /// SignerInfo: `{ public_key(1, Any), mode_info(2), sequence(3) }`.
@@ -161,7 +163,8 @@ enum CosmosStakingHelper {
         gasLimit: UInt64,
         feeDenom: String,
         feeAmount: UInt64,
-        pubKeyTypeURL: String = CosmosStakingHelper.pubKeyTypeURL
+        pubKeyTypeURL: String = CosmosStakingHelper.pubKeyTypeURL,
+        signMode: UInt64 = CosmosStakingHelper.signModeDirect
     ) -> Data {
         // Inner PubKey: { key(1, bytes) }
         var pubKeyInner = Data()
@@ -174,7 +177,7 @@ enum CosmosStakingHelper {
 
         // ModeInfo.Single: { mode(1, varint) }
         var single = Data()
-        single.appendProtoVarint(fieldNumber: 1, value: signModeDirect)
+        single.appendProtoVarint(fieldNumber: 1, value: signMode)
         // ModeInfo: { single(1) }
         var modeInfo = Data()
         modeInfo.appendProtoBytes(fieldNumber: 1, data: single)

@@ -148,6 +148,9 @@
 "belowExistentialDepositError" = "Diese Transaktion würde weniger als das Mindestguthaben (Existential Deposit) auf Ihrem Konto lassen, daher würde das Netzwerk sie ablehnen. Verringern Sie den Betrag, sodass mindestens das Mindestguthaben auf Ihrem Konto bleibt.";
 "biometricsFastSigning" = "Biometrische Schnellsignatur";
 "biometricUnlockTitle" = "Biometrische Entsperrung";
+"bitcoinMessageErrorInvalidRecoveryId" = "Ungültige Wiederherstellungs-ID der Bitcoin-Nachrichtensignatur: %@";
+"bitcoinMessageErrorInvalidSignature" = "Ungültige Bitcoin-Nachrichtensignatur";
+"bitcoinMessageErrorTooLong" = "Signierte Bitcoin-Nachricht ist zu lang: %@ Bytes";
 "bond" = "Bonden";
 "Bond" = "Bond";
 "bondableAssetsLoadFailed" = "Ihre bondfähigen LP-Positionen konnten nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.";
@@ -391,7 +394,7 @@
 "devicesOnSameNetwork" = "Verbinden Sie alle Geräte mit demselben\nNetzwerk und halten Sie die Vultisig-App geöffnet.";
 "devicesOnSameWifi" = "Geräte im gleichen Netzwerk mit Vultisig offen halten";
 "dilithiumKeygen" = "Post-Quantum-Schlüssel";
-"dilithiumKeygenSubtitle" = "MLDSA-44-Schlüssel für Quantenresistenz generieren";
+"dilithiumKeygenSubtitle" = "MLDSA-65-Schlüssel für Quantenresistenz generieren";
 "directSign" = "Direkte Signatur";
 "disabled" = "Deaktiviert";
 "discord" = "Discord";
@@ -1251,6 +1254,7 @@
 "qbtcClaimErrorInvalidBtcPublicKey" = "Ungültiger Bitcoin-Public-Key für den BTC-Coin des Tresors.";
 "qbtcClaimErrorProofHashMismatch" = "Der Proof-Service hat Hashes zurückgegeben, die nicht mit der lokalen Berechnung übereinstimmen; Anspruch wird abgebrochen.";
 "qbtcClaimErrorSignatureMissing" = "MPC-Sitzung wurde abgeschlossen, ohne eine Signatur für %@ zu erzeugen";
+"qbtcClaimErrorUnsupportedAddressType" = "QBTC-Claims unterstützen nur P2PKH- und P2WPKH-Bitcoin-Adressen, nicht %@";
 "qbtcClaimFailedToLoadTitle" = "Anspruchsdaten konnten nicht geladen werden";
 "qbtcClaimHeroTitle" = "Beanspruchbares QBTC";
 "qbtcClaimLoading" = "Anspruchsberechtigung wird geprüft…";

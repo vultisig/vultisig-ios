@@ -148,6 +148,9 @@
 "belowExistentialDepositError" = "Este envio deixaria menos do que o saldo mínimo (depósito existencial) na sua conta, então a rede o rejeitaria. Reduza o valor para que pelo menos o saldo mínimo permaneça na sua conta.";
 "biometricsFastSigning" = "Assinatura rápida por biometria";
 "biometricUnlockTitle" = "Desbloqueio biométrico";
+"bitcoinMessageErrorInvalidRecoveryId" = "ID de recuperação da assinatura da mensagem Bitcoin inválido: %@";
+"bitcoinMessageErrorInvalidSignature" = "Assinatura da mensagem Bitcoin inválida";
+"bitcoinMessageErrorTooLong" = "A mensagem Bitcoin assinada é muito longa: %@ bytes";
 "bond" = "Vincular";
 "Bond" = "Bond";
 "bondableAssetsLoadFailed" = "Não foi possível carregar suas posições de LP vinculáveis. Verifique sua conexão e tente novamente.";
@@ -391,7 +394,7 @@
 "devicesOnSameNetwork" = "Conecte todos os dispositivos à mesma\nrede com o aplicativo Vultisig aberto.";
 "devicesOnSameWifi" = "Mantenha dispositivos na mesma rede com Vultisig aberto";
 "dilithiumKeygen" = "Chave Pós-Quântica";
-"dilithiumKeygenSubtitle" = "Gere a chave MLDSA-44 para resistência quântica";
+"dilithiumKeygenSubtitle" = "Gere a chave MLDSA-65 para resistência quântica";
 "directSign" = "Assinatura Direta";
 "disabled" = "Desativado";
 "discord" = "Discord";
@@ -1251,6 +1254,7 @@
 "qbtcClaimErrorInvalidBtcPublicKey" = "Chave pública Bitcoin inválida na moeda BTC do vault.";
 "qbtcClaimErrorProofHashMismatch" = "O serviço de prova retornou hashes que não correspondem ao cálculo local; abortando o resgate.";
 "qbtcClaimErrorSignatureMissing" = "A sessão MPC terminou sem produzir uma assinatura para %@";
+"qbtcClaimErrorUnsupportedAddressType" = "As solicitações de QBTC suportam apenas endereços Bitcoin P2PKH e P2WPKH, não %@";
 "qbtcClaimFailedToLoadTitle" = "Não foi possível carregar os dados do resgate";
 "qbtcClaimHeroTitle" = "QBTC reivindicável";
 "qbtcClaimLoading" = "Verificando elegibilidade para resgate…";

@@ -28,8 +28,8 @@ final class QBTCClaimJoinDriverTests: XCTestCase {
     private static let hexChainCode = "c9b189a8232b872b8d9ccd867d0db316dd10f56e729c310fe072adf5fd204ae7"
     private static let publicKeyMLDSA44 = String(repeating: "ab", count: 1312)
 
-    /// Returns a vault that has BTC + QBTC coins. BTC carries a valid
-    /// 33-byte compressed pubkey so `QBTCClaimHashes.computeAll` succeeds;
+    /// Returns a vault that has BTC + QBTC coins. BTC carries a claimable
+    /// P2PKH address so `QBTCClaimMessage.digest` succeeds;
     /// QBTC carries the claimer address the peer derives from the vault
     /// (replacing the round-tripped `QBTCClaimContext`). With both coins
     /// enabled the resolver returns them as-is and the driver proceeds to

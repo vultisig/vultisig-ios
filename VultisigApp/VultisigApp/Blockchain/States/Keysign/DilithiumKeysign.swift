@@ -13,7 +13,7 @@ import Tss
 
 struct DilithiumKeysignResponse: Codable {
     let msg: String              // Message hash that was signed (hex)
-    let signature: String        // Raw MLDSA signature (hex, ~2560 bytes)
+    let signature: String        // Raw ML-DSA-65 signature (hex, 3309 bytes)
 
     func toJson() throws -> Data {
         return try JSONEncoder().encode(self)
@@ -128,7 +128,7 @@ final class DilithiumKeysign {
         let msgArr = [UInt8](decodedMsgData)
         var msgSlice = msgArr.to_mldsa_goslice()
         let err: vscore.mldsa_error
-        err = mldsa_sign_setupmsg_new(vscore.MlDsa44, &keyIdSlice, nil, &msgSlice, &ids, &buf)
+        err = mldsa_sign_setupmsg_new(MLDSALevel.current, &keyIdSlice, nil, &msgSlice, &ids, &buf)
         if err != MLDSA_LIB_OK {
             throw HelperError.runtimeError("fail to setup keysign message, mldsa error:\(err)")
         }
@@ -349,7 +349,7 @@ final class DilithiumKeysign {
             defer {
                 mldsa_keyshare_free(&keyshareHandle)
             }
-            let sessionResult = mldsa_sign_session_from_setup(vscore.MlDsa44, &decodedSetupMsg,
+            let sessionResult = mldsa_sign_session_from_setup(MLDSALevel.current, &decodedSetupMsg,
                                                              &localPartySlice,
                                                              keyshareHandle,
                                                              &handler)

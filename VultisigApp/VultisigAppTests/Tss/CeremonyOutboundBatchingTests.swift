@@ -310,7 +310,7 @@ final class CeremonyOutboundBatchingTests: XCTestCase {
         let idBytes = DKLSHelper.arrayToBytes(parties: committee)
         var ids = idBytes.to_mldsa_goslice()
         let setupResult = mldsa_keygen_setupmsg_new(
-            vscore.MlDsa44,
+            MLDSALevel.current,
             DKLSHelper.getThreshod(input: committee.count),
             nil,
             &ids,
@@ -326,7 +326,7 @@ final class CeremonyOutboundBatchingTests: XCTestCase {
         var localPartySlice = localPartyBytes.to_mldsa_goslice()
         var handle = vscore.Handle()
         let sessionResult = mldsa_keygen_session_from_setup(
-            vscore.MlDsa44,
+            MLDSALevel.current,
             &decodedSetup,
             &localPartySlice,
             &handle

@@ -9,7 +9,8 @@
 //
 //  Post-qbtc#158: the orchestrator runs one BTC ECDSA MPC round and
 //  POSTs `/prove` with `broadcast: true`; the proof service signs and
-//  broadcasts `MsgClaimWithProof` with its own MLDSA-44 key.
+//  broadcasts `MsgClaimWithProof` with its own key. The BTC round signs
+//  the BIP-137 claim digest and the request carries the compact signature.
 //
 
 import Combine
@@ -23,8 +24,8 @@ final class QBTCClaimOrchestratorTests: XCTestCase {
     /// secp256k1 generator point, valid 33-byte compressed pubkey.
     static let btcCompressedPubkeyHex =
         "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
-    /// 32 bytes. Stand-in for an MLDSA pubkey (real ones are ~1300B; size
-    /// doesn't matter for these tests).
+    /// 32 bytes. Stand-in for an ML-DSA-65 pubkey (real ones are 1952 B;
+    /// size doesn't matter for these tests).
     static let mldsaPubkeyHex = String(repeating: "ab", count: 32)
 
     static let btcAddress = "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa" // P2PKH
@@ -35,28 +36,35 @@ final class QBTCClaimOrchestratorTests: XCTestCase {
         ClaimableUtxo(txid: String(repeating: "bb", count: 32), vout: 1, amount: 40_000, blockHeight: nil)
     ]
 
-    /// The orchestrator validates that the proof service's hash echoes
-    /// match the locally-computed `QBTCClaimHashes`, so the mock response
-    /// must echo those exact values back. Under the post-#158 flow the
-    /// service-side broadcast returns a `tx_hash`; default to a populated
-    /// hash so the orchestrator transitions to `.done`. Pass `txHash: nil`
-    /// to simulate `BROADCAST_NOT_CONFIGURED`-style misconfiguration.
+    /// A valid DKLS round result: 24-byte `r` (left-padded to 32 in the
+    /// compact signature), 32-byte `s`, recovery ID 1.
+    nonisolated static let roundResult = QBTCClaimBtcRoundResult(
+        rHex: String(repeating: "01", count: 24),
+        sHex: String(repeating: "02", count: 32),
+        recoveryID: "01"
+    )
+
+    /// The orchestrator validates that the proof service's echoes name the
+    /// claim it signed, so the mock response echoes those exact values back.
+    /// Under the post-#158 flow the service-side broadcast returns a
+    /// `tx_hash`; default to a populated hash so the orchestrator transitions
+    /// to `.done`. Pass `txHash: nil` to simulate
+    /// `BROADCAST_NOT_CONFIGURED`-style misconfiguration.
     nonisolated static let mockServiceTxHash = String(repeating: "AB", count: 32)
 
-    static func makeProofResponse(txHash: String? = mockServiceTxHash) -> ClaimProofResponse {
-        // swiftlint:disable:next force_try
-        let hashes = try! QBTCClaimHashes.computeAll(
-            btcAddress: btcAddress,
-            // swiftlint:disable:next force_unwrapping
-            compressedPubkey: Data(hexString: btcCompressedPubkeyHex)!,
-            qbtcAddress: qbtcAddress,
-            chainId: QBTCClaimConfig.chainId
-        )
-        return ClaimProofResponse(
+    static func makeProofResponse(
+        messageText: String? = QBTCClaimMessage.text(
+            chainId: QBTCClaimConfig.chainId,
+            bitcoinAddress: btcAddress,
+            qbtcAddress: qbtcAddress
+        ),
+        txHash: String? = mockServiceTxHash
+    ) -> ClaimProofResponse {
+        ClaimProofResponse(
             proof: String(repeating: "ff", count: 200),
-            messageHash: hashes.messageHash.toHexString(),
-            addressHash: hashes.addressHash.toHexString(),
-            qbtcAddressHash: hashes.qbtcAddressHash.toHexString(),
+            pubKeyHashSha256: String(repeating: "cc", count: 32),
+            messageText: messageText,
+            bitcoinAddress: btcAddress,
             utxos: utxos.map { ClaimProofResponseUtxo(txid: $0.txid) },
             claimerAddress: qbtcAddress,
             txHash: txHash
@@ -97,10 +105,7 @@ final class QBTCClaimOrchestratorTests: XCTestCase {
         let orchestrator = makeOrchestrator(
             generateProof: { _ in Self.makeProofResponse() },
             runBtcRound: { _ in
-                QBTCClaimBtcRoundResult(
-                    rHex: String(repeating: "01", count: 24),
-                    sHex: String(repeating: "02", count: 32)
-                )
+                Self.roundResult
             }
         )
 
@@ -134,10 +139,7 @@ final class QBTCClaimOrchestratorTests: XCTestCase {
             generateProof: { _ in Self.makeProofResponse() },
             runBtcRound: { input in
                 await captured.set(input)
-                return QBTCClaimBtcRoundResult(
-                    rHex: String(repeating: "01", count: 24),
-                    sHex: String(repeating: "02", count: 32)
-                )
+                return Self.roundResult
             }
         )
 
@@ -147,7 +149,39 @@ final class QBTCClaimOrchestratorTests: XCTestCase {
         let input = try XCTUnwrap(captured1)
         XCTAssertEqual(input.btcCoin.address, Self.btcAddress)
         XCTAssertEqual(input.fastVaultPassword, "hunter2")
-        XCTAssertEqual(input.messageHashHex.count, 64) // 32-byte SHA-256 hex
+        XCTAssertEqual(
+            input.messageHashHex,
+            try QBTCClaimMessage.digest(
+                chainId: QBTCClaimConfig.chainId,
+                bitcoinAddress: Self.btcAddress,
+                qbtcAddress: Self.qbtcAddress
+            ).toHexString(),
+            "the BTC round signs the BIP-137 claim digest"
+        )
+    }
+
+    func testProofRequestCarriesCompactSignatureAndClaimedAddress() async throws {
+        let captured = Captured<ClaimProofRequest>()
+
+        let orchestrator = makeOrchestrator(
+            generateProof: { req in
+                await captured.set(req)
+                return Self.makeProofResponse()
+            },
+            runBtcRound: { _ in Self.roundResult }
+        )
+
+        await orchestrator.run(Self.makeRunInput())
+
+        let captured1 = await captured.get()
+        let request = try XCTUnwrap(captured1)
+        let signature = try XCTUnwrap(Data(base64Encoded: request.signature))
+        XCTAssertEqual(signature.count, 65)
+        XCTAssertEqual(signature.first, 32, "P2PKH header is 31 + recovery ID")
+        XCTAssertEqual(signature.subdata(in: 1..<33).toHexString(), String(repeating: "00", count: 8) + String(repeating: "01", count: 24))
+        XCTAssertEqual(signature.subdata(in: 33..<65).toHexString(), String(repeating: "02", count: 32))
+        XCTAssertEqual(request.bitcoinAddress, Self.btcAddress)
+        XCTAssertEqual(request.claimerAddress, Self.qbtcAddress)
     }
 
     func testProofRequestHasBroadcastFlagSet() async throws {
@@ -159,10 +193,7 @@ final class QBTCClaimOrchestratorTests: XCTestCase {
                 return Self.makeProofResponse()
             },
             runBtcRound: { _ in
-                QBTCClaimBtcRoundResult(
-                    rHex: String(repeating: "01", count: 24),
-                    sHex: String(repeating: "02", count: 32)
-                )
+                Self.roundResult
             }
         )
 
@@ -189,33 +220,26 @@ final class QBTCClaimOrchestratorTests: XCTestCase {
         }
     }
 
-    func testProofHashMismatchSurfacesAsFailedPhase() async {
-        // Proof service echoes hashes that don't match the locally
-        // computed values — orchestrator must abort before treating the
+    func testProofEchoMismatchSurfacesAsFailedPhase() async {
+        // Proof service echoes a claim message that names a different
+        // destination — orchestrator must abort before treating the
         // service's broadcast as authoritative.
-        let tamperedResponse = ClaimProofResponse(
-            proof: String(repeating: "ff", count: 200),
-            messageHash: String(repeating: "bb", count: 32),
-            addressHash: String(repeating: "cc", count: 20),
-            qbtcAddressHash: String(repeating: "dd", count: 32),
-            utxos: Self.utxos.map { ClaimProofResponseUtxo(txid: $0.txid) },
-            claimerAddress: Self.qbtcAddress,
-            txHash: Self.mockServiceTxHash
+        let tamperedResponse = Self.makeProofResponse(
+            messageText: QBTCClaimMessage.text(
+                chainId: QBTCClaimConfig.chainId,
+                bitcoinAddress: Self.btcAddress,
+                qbtcAddress: "qbtc1attacker"
+            )
         )
 
         let orchestrator = makeOrchestrator(
             generateProof: { _ in tamperedResponse },
-            runBtcRound: { _ in
-                QBTCClaimBtcRoundResult(
-                    rHex: String(repeating: "01", count: 24),
-                    sHex: String(repeating: "02", count: 32)
-                )
-            }
+            runBtcRound: { _ in Self.roundResult }
         )
 
         await orchestrator.run(Self.makeRunInput())
         guard case .failed = orchestrator.phase else {
-            return XCTFail("expected .failed for proof hash mismatch, got \(orchestrator.phase)")
+            return XCTFail("expected .failed for proof echo mismatch, got \(orchestrator.phase)")
         }
     }
 
@@ -226,10 +250,7 @@ final class QBTCClaimOrchestratorTests: XCTestCase {
         let orchestrator = makeOrchestrator(
             generateProof: { _ in Self.makeProofResponse(txHash: nil) },
             runBtcRound: { _ in
-                QBTCClaimBtcRoundResult(
-                    rHex: String(repeating: "01", count: 24),
-                    sHex: String(repeating: "02", count: 32)
-                )
+                Self.roundResult
             }
         )
 
@@ -245,10 +266,7 @@ final class QBTCClaimOrchestratorTests: XCTestCase {
         let orchestrator = makeOrchestrator(
             generateProof: { _ in throw ProofError() },
             runBtcRound: { _ in
-                QBTCClaimBtcRoundResult(
-                    rHex: String(repeating: "01", count: 24),
-                    sHex: String(repeating: "02", count: 32)
-                )
+                Self.roundResult
             }
         )
 
@@ -258,15 +276,15 @@ final class QBTCClaimOrchestratorTests: XCTestCase {
         }
     }
 
-    func testInvalidBtcPubkeyShortCircuits() async {
-        let badAsset = CoinMeta(
+    func testUnclaimableAddressTypeShortCircuits() async {
+        let btcAsset = CoinMeta(
             chain: .bitcoin, ticker: "BTC", logo: "btc",
             decimals: 8, priceProviderId: "bitcoin",
             contractAddress: "", isNativeToken: true
         )
-        let bad = QBTCClaimRunInput(
+        let p2sh = QBTCClaimRunInput(
             vault: Vault(name: "TestVault"),
-            btcCoin: Coin(asset: badAsset, address: Self.btcAddress, hexPublicKey: "not-hex"),
+            btcCoin: Coin(asset: btcAsset, address: "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy", hexPublicKey: Self.btcCompressedPubkeyHex),
             qbtcCoin: Self.makeRunInput().qbtcCoin,
             utxos: Self.utxos,
             fastVaultPassword: "x"
@@ -277,9 +295,9 @@ final class QBTCClaimOrchestratorTests: XCTestCase {
             runBtcRound: { _ in XCTFail("should not call"); throw CancellationError() }
         )
 
-        await orchestrator.run(bad)
+        await orchestrator.run(p2sh)
         guard case .failed = orchestrator.phase else {
-            return XCTFail("expected .failed for invalid pubkey, got \(orchestrator.phase)")
+            return XCTFail("expected .failed for a P2SH address, got \(orchestrator.phase)")
         }
     }
 
@@ -320,10 +338,7 @@ final class QBTCClaimOrchestratorTests: XCTestCase {
         let orchestrator = makeOrchestrator(
             generateProof: { _ in Self.makeProofResponse() },
             runBtcRound: { _ in
-                QBTCClaimBtcRoundResult(
-                    rHex: String(repeating: "01", count: 24),
-                    sHex: String(repeating: "02", count: 32)
-                )
+                Self.roundResult
             },
             pushTxHash: { txHash, totalSats in
                 await captured.set((txHash, totalSats))

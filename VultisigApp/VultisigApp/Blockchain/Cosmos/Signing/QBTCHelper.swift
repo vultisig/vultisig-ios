@@ -20,7 +20,12 @@ struct QBTCHelper {
     let denom: String
     let gasLimit: UInt64
 
-    static let pubKeyTypeURL = "/cosmos.crypto.mldsa.PubKey"
+    static let pubKeyTypeURL = "/cosmos.crypto.mldsa65.PubKey"
+
+    /// QBTC's custom sign mode: the chain verifies ML-DSA over SHA256(SignDoc).
+    /// Absent from the standard Cosmos `SignMode` enum. Applies to every QBTC
+    /// tx (send, IBC, vote, staking) and must match desktop and the SDK.
+    static let signMode: UInt64 = 1000
 
     // Cosmos message type URLs
     private static let msgSendTypeURL = "/cosmos.bank.v1beta1.MsgSend"
@@ -451,9 +456,9 @@ struct QBTCHelper {
         pubKeyAny.appendProtoString(fieldNumber: 1, value: Self.pubKeyTypeURL)
         pubKeyAny.appendProtoBytes(fieldNumber: 2, data: pubKeyMsg)
 
-        // ModeInfo.Single: field 1 = mode (SIGN_MODE_DIRECT = 1)
+        // ModeInfo.Single: field 1 = mode (QBTC sign mode 1000)
         var singleMode = Data()
-        singleMode.appendProtoVarint(fieldNumber: 1, value: 1)
+        singleMode.appendProtoVarint(fieldNumber: 1, value: Self.signMode)
 
         // ModeInfo: field 1 = single
         var modeInfo = Data()

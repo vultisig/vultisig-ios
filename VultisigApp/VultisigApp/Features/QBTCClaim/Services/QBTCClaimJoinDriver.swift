@@ -12,15 +12,15 @@
 //  Post-qbtc#158: only one MPC round (BTC ECDSA). The initiator
 //  takes over after the round completes — POSTs `/prove` with
 //  `broadcast: true` and the proof service signs + broadcasts the
-//  cosmos tx with its own MLDSA-44 key. The peer device doesn't see
+//  cosmos tx with its own key. The peer device doesn't see
 //  the broadcast directly; it just shows "Signing complete!" once
 //  round 1 ends.
 //
 //  Flow:
 //    1. `awaitRound1Start` — register as participant, poll
 //       `/start/{sessionID}` until kickoff.
-//    2. `runRound1` — DKLS keysign signing the locally-computed
-//       `messageHashHex`. peer = isInitiateDevice: false.
+//    2. `runRound1` — DKLS keysign signing the locally-computed BIP-137
+//       claim digest (`QBTCClaimMessage`). peer = isInitiateDevice: false.
 //
 
 import Foundation
@@ -28,13 +28,10 @@ import OSLog
 import Tss
 
 enum QBTCClaimJoinDriverError: LocalizedError {
-    case invalidCompressedPubkey
     case round1SignatureMissing
 
     var errorDescription: String? {
         switch self {
-        case .invalidCompressedPubkey:
-            return "Bitcoin compressed public key is malformed"
         case .round1SignatureMissing:
             return "Round 1 keysign completed without producing a signature"
         }
@@ -114,18 +111,14 @@ final class QBTCClaimJoinDriver: ObservableObject {
         resolvedCoins = coins
         let btcCoin = coins.btc
         let qbtcCoin = coins.qbtc
-        guard let compressedPubkey = Data(hexString: btcCoin.hexPublicKey) else {
-            throw QBTCClaimJoinDriverError.invalidCompressedPubkey
-        }
 
-        // Compute round-1 message hash locally — this is what we sign.
-        let hashes = try QBTCClaimHashes.computeAll(
-            btcAddress: btcCoin.address,
-            compressedPubkey: compressedPubkey,
-            qbtcAddress: qbtcCoin.address,
-            chainId: QBTCClaimConfig.chainId
-        )
-        let messageHashHex = hashes.messageHash.toHexString()
+        // Compute round-1 message hash locally — this is what we sign. The
+        // BIP-137 claim message names both vault-derived addresses.
+        let messageHashHex = try QBTCClaimMessage.digest(
+            chainId: QBTCClaimConfig.chainId,
+            bitcoinAddress: btcCoin.address,
+            qbtcAddress: qbtcCoin.address
+        ).toHexString()
 
         // BTC ECDSA round — wait for kickoff, run DKLS as a non-initiator.
         phase = .awaitingRound1Start

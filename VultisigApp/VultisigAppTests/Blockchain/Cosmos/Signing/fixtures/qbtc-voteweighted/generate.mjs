@@ -11,7 +11,7 @@
 //     SignerInfo / ModeInfo /
 //     SignDoc / TxRaw          -> cosmjs-types `cosmos/tx/v1beta1/tx`
 //   - signer public key Any    -> cosmjs-types `google/protobuf/any`, with the
-//                                 custom `/cosmos.crypto.mldsa.PubKey` value
+//                                 custom `/cosmos.crypto.mldsa65.PubKey` value
 //                                 encoded by hand (proto field 1 = bytes), since
 //                                 cosmjs has no codec for the ML-DSA key type.
 //
@@ -31,7 +31,6 @@ import {
   TxBody,
   TxRaw,
 } from 'cosmjs-types/cosmos/tx/v1beta1/tx'
-import { SignMode } from 'cosmjs-types/cosmos/tx/signing/v1beta1/signing'
 import { Any } from 'cosmjs-types/google/protobuf/any'
 
 // ---------------------------------------------------------------------------
@@ -45,8 +44,11 @@ const SEQUENCE = 7n
 const FEE_DENOM = 'qbtc' // verified from the AuthInfo bytes (not "uqbtc")
 const FEE_AMOUNT = '800'
 const GAS_LIMIT = 300000n
-const MLDSA_PUBKEY = new Uint8Array(1312).fill(0xab)
-const MLDSA_PUBKEY_TYPE_URL = '/cosmos.crypto.mldsa.PubKey'
+const MLDSA_PUBKEY = new Uint8Array(1952).fill(0xab) // ML-DSA-65 public key length
+const MLDSA_PUBKEY_TYPE_URL = '/cosmos.crypto.mldsa65.PubKey'
+// QBTC custom sign mode: ML-DSA over SHA256(SignDoc). Absent from the standard
+// cosmjs SignMode enum, so it is passed as a raw number.
+const QBTC_SIGN_MODE = 1000
 const VOTEWEIGHTED_TYPE_URL = '/cosmos.gov.v1beta1.MsgVoteWeighted'
 // Fake signature — the TxRaw assertion is about encoding, not crypto.
 const FAKE_SIGNATURE = fromHex('deadbeef01020304')
@@ -110,7 +112,7 @@ const authInfoBytes = AuthInfo.encode(
     signerInfos: [
       SignerInfo.fromPartial({
         publicKey: pubKeyAny,
-        modeInfo: ModeInfo.fromPartial({ single: { mode: SignMode.SIGN_MODE_DIRECT } }),
+        modeInfo: ModeInfo.fromPartial({ single: { mode: QBTC_SIGN_MODE } }),
         sequence: SEQUENCE,
       }),
     ],
