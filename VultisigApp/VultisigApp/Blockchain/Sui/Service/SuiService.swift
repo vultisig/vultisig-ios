@@ -203,6 +203,16 @@ class SuiService: SuiCoinMetadataProviding {
         }
     }
 
+    /// Address balances, epoch and chain identifier for an address-balance
+    /// (SIP-58) send of `coinType`.
+    func getAddressBalanceSendContext(address: String, coinType: String) async throws -> SuiAddressBalanceContext {
+        try await client.query(
+            SuiGraphQLDocument.addressBalanceSendContext,
+            variables: ["owner": address, "coinType": coinType],
+            responseType: SuiAddressBalanceSendContextData.self
+        ).context()
+    }
+
     /// Fetches every coin object owned by the address.
     ///
     /// Returns all coin objects (every `coinType`) so callers can select the
@@ -515,6 +525,8 @@ class SuiService: SuiCoinMetadataProviding {
             return (BigInt(computation), BigInt(storage))
         } catch let error as Errors {
             throw error
+        } catch let error as SuiRPCError {
+            throw error
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -524,7 +536,7 @@ class SuiService: SuiCoinMetadataProviding {
     }
 }
 
-private extension SuiService {
+extension SuiService {
 
     enum Errors: Error, LocalizedError {
         case simulationFailed(String)

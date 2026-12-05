@@ -20,6 +20,115 @@ struct SuiTransactionDataSummary: Equatable {
 
     var inputCount: Int { inputs.count }
     var commandCount: Int { commands.count }
+
+    /// Recipient and raw amount when the BCS bytes prove the full transfer graph
+    /// and asset type: a bare `redeem_funds<T> + TransferObjects` from the
+    /// sender's address balance, or `SplitCoins(target, [Pure u64])` immediately
+    /// before `TransferObjects([NestedResult(split, 0)], Pure addr)` where every
+    /// prior command feeds `target` and either a `FundsWithdrawal(sender)` proves
+    /// `T` matches `coin` or `target == .gasCoin` with `coin.isNativeToken`.
+    func singleTransfer(for coin: Coin) -> (recipient: String, amount: UInt64)? {
+        guard case let .transferObjects(objects, addressArg)? = commands.last,
+              objects.count == 1,
+              let recipient = pureAddress(at: addressArg) else {
+            return nil
+        }
+
+        let withdrawals: [(index: Int, amount: UInt64, coinType: String, source: SuiPtbInput.FundsWithdrawalSource)] =
+            inputs.enumerated().compactMap { idx, input in
+                guard case let .fundsWithdrawal(amount, coinType, source) = input else { return nil }
+                return (idx, amount, coinType, source)
+            }
+        guard withdrawals.count <= 1, withdrawals.allSatisfy({ $0.source == .sender }) else {
+            return nil
+        }
+        let expectedType = SuiCoinType.expectedType(
+            isNativeToken: coin.isNativeToken,
+            contractAddress: coin.contractAddress
+        )
+
+        switch objects[0] {
+        case .result(let index):
+            guard commands.count == 2,
+                  index == 0,
+                  let withdrawal = withdrawals.first,
+                  SuiCoinType.matches(withdrawal.coinType, expectedType),
+                  isMatchingRedeemFunds(commands[0], withdrawalIndex: withdrawal.index, coinType: withdrawal.coinType)
+            else { return nil }
+            return (recipient, withdrawal.amount)
+
+        case .nestedResult(let commandIndex, let resultIndex):
+            let splitIndex = commands.count - 2
+            guard resultIndex == 0,
+                  commandIndex == splitIndex,
+                  splitIndex >= 0,
+                  case let .splitCoins(targetCoin, amounts) = commands[splitIndex],
+                  amounts.count == 1,
+                  let splitAmount = pureU64(at: amounts[0]) else {
+                return nil
+            }
+            let prefix = commands.prefix(splitIndex)
+            if let withdrawal = withdrawals.first {
+                guard prefix.count == 2,
+                      SuiCoinType.matches(withdrawal.coinType, expectedType),
+                      isMatchingRedeemFunds(prefix[0], withdrawalIndex: withdrawal.index, coinType: withdrawal.coinType),
+                      case let .mergeCoins(dest, sources) = prefix[1],
+                      dest == targetCoin,
+                      sources.contains(.result(index: 0)),
+                      sources.allSatisfy({
+                          if case .result(index: 0) = $0 { return true }
+                          if case .input = $0 { return true }
+                          return false
+                      }) else { return nil }
+                return (recipient, splitAmount)
+            }
+            guard prefix.count <= 1 else { return nil }
+            if let merge = prefix.first {
+                guard case let .mergeCoins(dest, sources) = merge,
+                      dest == targetCoin,
+                      sources.allSatisfy({ if case .input = $0 { return true }; return false }) else {
+                    return nil
+                }
+            }
+            guard targetCoin == .gasCoin, coin.isNativeToken else { return nil }
+            return (recipient, splitAmount)
+
+        default:
+            return nil
+        }
+    }
+
+    private func isMatchingRedeemFunds(_ command: SuiCommand, withdrawalIndex: Int, coinType: String) -> Bool {
+        guard case let .moveCall(package, module, function, typeArguments, arguments) = command else {
+            return false
+        }
+        return SuiCoinType.normalize(package) == "0x2"
+            && module == "coin"
+            && function == "redeem_funds"
+            && typeArguments.count == 1
+            && SuiCoinType.matches(typeArguments[0], coinType)
+            && arguments == [.input(index: withdrawalIndex)]
+    }
+
+    private func pureAddress(at argument: SuiArgument) -> String? {
+        guard case let .input(index) = argument,
+              index < inputs.count,
+              case let .pure(bytes) = inputs[index],
+              bytes.count == 32 else { return nil }
+        return "0x" + bytes.map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func pureU64(at argument: SuiArgument) -> UInt64? {
+        guard case let .input(index) = argument,
+              index < inputs.count,
+              case let .pure(bytes) = inputs[index],
+              bytes.count == 8 else { return nil }
+        var value: UInt64 = 0
+        for (i, byte) in bytes.enumerated() {
+            value |= UInt64(byte) << (8 * i)
+        }
+        return value
+    }
 }
 
 /// A PTB argument reference, mirroring the Windows `SuiArgument` union.
@@ -40,8 +149,16 @@ enum SuiPtbInput: Equatable {
         case receiving = "Receiving"
     }
 
+    enum FundsWithdrawalSource: Equatable {
+        case sender
+        case sponsor
+        case senderAllowance(funder: String, allowance: String)
+    }
+
     case pure(bytes: Data)
     case object(kind: ObjectKind, objectId: String, mutable: Bool?)
+    /// SIP-58 withdrawal of up to `amount` of `coinType` from an address balance.
+    case fundsWithdrawal(amount: UInt64, coinType: String, source: FundsWithdrawalSource)
 }
 
 /// A decoded PTB command, mirroring the Windows `SuiCommand` union.
@@ -60,7 +177,8 @@ enum SuiTransactionDataParser {
     /// Decodes the subset of `TransactionData::V1` we surface to the user.
     /// Returns `nil` for any unexpected shape so callers fall back to raw bytes.
     static func parse(base64TransactionData: String) -> SuiTransactionDataSummary? {
-        guard let data = Data(base64Encoded: base64TransactionData) else { return nil }
+        guard let data = Data(base64Encoded: base64TransactionData),
+              data.base64EncodedString() == base64TransactionData else { return nil }
         var reader = BCSReader(data: data)
 
         // TransactionData is an enum; V1 is variant 0.
@@ -80,22 +198,25 @@ enum SuiTransactionDataParser {
         guard let sender = reader.readAddressHex() else { return nil }
 
         // GasData { payment: Vec<ObjectRef>, owner: address, price: u64, budget: u64 }
-        guard let paymentCount = reader.readULEB128() else { return nil }
-        for _ in 0..<Int(paymentCount) {
-            // ObjectRef = (ObjectID(32), SequenceNumber(u64), ObjectDigest(vec<u8>))
-            guard reader.skip(32 + 8) else { return nil }
-            guard let digestLen = reader.readULEB128(), reader.skip(Int(digestLen)) else { return nil }
+        guard let paymentCount = reader.readCount() else { return nil }
+        for _ in 0..<paymentCount {
+            // ObjectRef = (ObjectID(32), SequenceNumber(u64), ObjectDigest(non-empty vec<u8>))
+            guard reader.skip(32 + 8), let digestLen = reader.readCount(), digestLen > 0, reader.skip(digestLen) else {
+                return nil
+            }
         }
         guard let gasOwner = reader.readAddressHex(),
               let gasPrice = reader.readU64(),
-              let gasBudget = reader.readU64() else { return nil }
+              let gasBudget = reader.readU64(),
+              skipExpiration(&reader),
+              reader.remaining == 0 else { return nil }
 
         return SuiTransactionDataSummary(
             sender: sender,
             gasOwner: gasOwner,
             gasBudget: gasBudget,
             gasPrice: gasPrice,
-            gasPaymentCount: Int(paymentCount),
+            gasPaymentCount: paymentCount,
             inputs: inputs,
             commands: commands
         )
@@ -104,17 +225,18 @@ enum SuiTransactionDataParser {
     // MARK: - Inputs
 
     private static func readInputs(_ reader: inout BCSReader) -> [SuiPtbInput]? {
-        guard let count = reader.readULEB128() else { return nil }
+        guard let count = reader.readCount() else { return nil }
         var inputs: [SuiPtbInput] = []
-        inputs.reserveCapacity(Int(count))
-        for _ in 0..<Int(count) {
+        inputs.reserveCapacity(count)
+        for _ in 0..<count {
             guard let input = readInput(&reader) else { return nil }
             inputs.append(input)
         }
         return inputs
     }
 
-    /// CallArg = enum { Pure(Vec<u8>)(0), Object(ObjectArg)(1) }.
+    /// CallArg = enum { Pure(Vec<u8>)(0), Object(ObjectArg)(1),
+    /// FundsWithdrawal(FundsWithdrawalArg)(2) }.
     private static func readInput(_ reader: inout BCSReader) -> SuiPtbInput? {
         guard let variant = reader.readULEB128() else { return nil }
         switch variant {
@@ -123,9 +245,92 @@ enum SuiTransactionDataParser {
             return .pure(bytes: bytes)
         case 1:
             return readObjectArg(&reader)
+        case 2:
+            return readFundsWithdrawal(&reader)
         default:
             return nil
         }
+    }
+
+    /// FundsWithdrawalArg { reservation: Reservation, type_arg: WithdrawalTypeArg,
+    /// withdraw_from: WithdrawFrom }, where Reservation = { MaxAmountU64(u64)(0) },
+    /// WithdrawalTypeArg = { Balance(TypeTag)(0) } and WithdrawFrom =
+    /// { Sender(0), Sponsor(1), SenderAllowance { funder, allowance }(2) }.
+    private static func readFundsWithdrawal(_ reader: inout BCSReader) -> SuiPtbInput? {
+        guard reader.readULEB128() == 0,
+              let amount = reader.readU64(),
+              reader.readULEB128() == 0,
+              let coinType = readTypeTag(&reader),
+              let sourceTag = reader.readULEB128() else { return nil }
+        let source: SuiPtbInput.FundsWithdrawalSource
+        switch sourceTag {
+        case 0:
+            source = .sender
+        case 1:
+            source = .sponsor
+        case 2:
+            guard let funder = reader.readAddressHex(),
+                  let allowance = reader.readAddressHex() else { return nil }
+            source = .senderAllowance(funder: funder, allowance: allowance)
+        default:
+            return nil
+        }
+        return .fundsWithdrawal(amount: amount, coinType: coinType, source: source)
+    }
+
+    // MARK: - Expiration
+
+    /// TransactionExpiration = enum { None(0), Epoch(u64)(1),
+    /// ValidDuring { min_epoch, max_epoch, min_timestamp, max_timestamp:
+    /// Option<u64>, chain: Digest, nonce: u32 }(2), Validity { ..ValidDuring,
+    /// allowed_proposers: Option<{ epoch: u64, proposers: Vec<u32> }> }(3) }.
+    private static func skipExpiration(_ reader: inout BCSReader) -> Bool {
+        guard let variant = reader.readULEB128() else { return false }
+        switch variant {
+        case 0:
+            return true
+        case 1:
+            return reader.skip(8)
+        case 2:
+            return skipValidDuring(&reader)
+        case 3:
+            return skipValidDuring(&reader) && skipAllowedProposers(&reader)
+        default:
+            return false
+        }
+    }
+
+    /// Option<AllowedProposers { epoch: u64, proposers: non-empty strictly ascending Vec<u32> }>.
+    private static func skipAllowedProposers(_ reader: inout BCSReader) -> Bool {
+        switch reader.readByte() {
+        case 0:
+            return true
+        case 1:
+            guard reader.skip(8), let count = reader.readULEB128(), count > 0,
+                  count <= UInt64(reader.remaining / 4) else { return false }
+            var previous: UInt32?
+            for _ in 0..<Int(count) {
+                guard let proposer = reader.readU32() else { return false }
+                if let prev = previous, proposer <= prev { return false }
+                previous = proposer
+            }
+            return true
+        default:
+            return false
+        }
+    }
+
+    private static func skipValidDuring(_ reader: inout BCSReader) -> Bool {
+        for _ in 0..<4 {
+            guard let isSome = reader.readByte() else { return false }
+            switch isSome {
+            case 0: continue
+            case 1: guard reader.skip(8) else { return false }
+            default: return false
+            }
+        }
+        guard reader.readULEB128() == 32 else { return false }
+        return reader.skip(32 + 4)
     }
 
     /// ObjectArg = enum {
@@ -137,11 +342,12 @@ enum SuiTransactionDataParser {
         guard let objKind = reader.readULEB128() else { return nil }
         switch objKind {
         case 0, 2:
-            // ObjectRef = ObjectID(32) + SequenceNumber(u64) + ObjectDigest(vec<u8>)
+            // ObjectRef = ObjectID(32) + SequenceNumber(u64) + ObjectDigest(non-empty vec<u8>)
             guard let objectId = reader.readAddressHex(),
                   reader.skip(8),
-                  let digestLen = reader.readULEB128(),
-                  reader.skip(Int(digestLen)) else { return nil }
+                  let digestLen = reader.readCount(),
+                  digestLen > 0,
+                  reader.skip(digestLen) else { return nil }
             let kind: SuiPtbInput.ObjectKind = objKind == 0 ? .immOrOwnedObject : .receiving
             return .object(kind: kind, objectId: objectId, mutable: nil)
         case 1:
@@ -158,10 +364,10 @@ enum SuiTransactionDataParser {
     // MARK: - Commands
 
     private static func readCommands(_ reader: inout BCSReader) -> [SuiCommand]? {
-        guard let count = reader.readULEB128() else { return nil }
+        guard let count = reader.readCount() else { return nil }
         var commands: [SuiCommand] = []
-        commands.reserveCapacity(Int(count))
-        for _ in 0..<Int(count) {
+        commands.reserveCapacity(count)
+        for _ in 0..<count {
             guard let command = readCommand(&reader) else { return nil }
             commands.append(command)
         }
@@ -230,26 +436,27 @@ enum SuiTransactionDataParser {
     }
 
     private static func readByteVectorCount(_ reader: inout BCSReader) -> Int? {
-        guard let count = reader.readULEB128() else { return nil }
-        for _ in 0..<Int(count) {
-            guard let len = reader.readULEB128(), reader.skip(Int(len)) else { return nil }
+        guard let count = reader.readCount() else { return nil }
+        for _ in 0..<count {
+            guard let len = reader.readCount(), reader.skip(len) else { return nil }
         }
-        return Int(count)
+        return count
     }
 
     private static func readAddressVectorCount(_ reader: inout BCSReader) -> Int? {
-        guard let count = reader.readULEB128() else { return nil }
-        guard reader.skip(Int(count) * 32) else { return nil }
-        return Int(count)
+        guard let count = reader.readULEB128(), count <= UInt64(reader.remaining / 32) else { return nil }
+        let intCount = Int(count)
+        guard reader.skip(intCount * 32) else { return nil }
+        return intCount
     }
 
     // MARK: - Arguments
 
     private static func readArguments(_ reader: inout BCSReader) -> [SuiArgument]? {
-        guard let count = reader.readULEB128() else { return nil }
+        guard let count = reader.readCount() else { return nil }
         var arguments: [SuiArgument] = []
-        arguments.reserveCapacity(Int(count))
-        for _ in 0..<Int(count) {
+        arguments.reserveCapacity(count)
+        for _ in 0..<count {
             guard let argument = readArgument(&reader) else { return nil }
             arguments.append(argument)
         }
@@ -279,12 +486,14 @@ enum SuiTransactionDataParser {
 
     // MARK: - TypeTag
 
-    private static func readTypeTagVector(_ reader: inout BCSReader) -> [String]? {
-        guard let count = reader.readULEB128() else { return nil }
+    private static let maxTypeTagDepth = 32
+
+    private static func readTypeTagVector(_ reader: inout BCSReader, depth: Int = 0) -> [String]? {
+        guard depth < maxTypeTagDepth, let count = reader.readCount() else { return nil }
         var tags: [String] = []
-        tags.reserveCapacity(Int(count))
-        for _ in 0..<Int(count) {
-            guard let tag = readTypeTag(&reader) else { return nil }
+        tags.reserveCapacity(count)
+        for _ in 0..<count {
+            guard let tag = readTypeTag(&reader, depth: depth + 1) else { return nil }
             tags.append(tag)
         }
         return tags
@@ -308,8 +517,8 @@ enum SuiTransactionDataParser {
     /// Recursively decodes a `TypeTag` into its canonical
     /// `addr::module::Name<...>` string form (matching the Windows
     /// `typeArguments` strings).
-    private static func readTypeTag(_ reader: inout BCSReader) -> String? {
-        guard let variant = reader.readULEB128() else { return nil }
+    private static func readTypeTag(_ reader: inout BCSReader, depth: Int = 0) -> String? {
+        guard depth < maxTypeTagDepth, let variant = reader.readULEB128() else { return nil }
         switch variant {
         case 0: return "bool"
         case 1: return "u8"
@@ -318,10 +527,10 @@ enum SuiTransactionDataParser {
         case 4: return "address"
         case 5: return "signer"
         case 6:
-            guard let inner = readTypeTag(&reader) else { return nil }
+            guard let inner = readTypeTag(&reader, depth: depth + 1) else { return nil }
             return "vector<\(inner)>"
         case 7:
-            return readStructTag(&reader)
+            return readStructTag(&reader, depth: depth + 1)
         case 8: return "u16"
         case 9: return "u32"
         case 10: return "u256"
@@ -331,11 +540,12 @@ enum SuiTransactionDataParser {
 
     /// StructTag { address, module: String, name: String,
     /// type_params: Vec<TypeTag> }.
-    private static func readStructTag(_ reader: inout BCSReader) -> String? {
-        guard let address = reader.readAddressHex(),
+    private static func readStructTag(_ reader: inout BCSReader, depth: Int = 0) -> String? {
+        guard depth < maxTypeTagDepth,
+              let address = reader.readAddressHex(),
               let module = reader.readString(),
               let name = reader.readString(),
-              let typeParams = readTypeTagVector(&reader) else { return nil }
+              let typeParams = readTypeTagVector(&reader, depth: depth + 1) else { return nil }
         let base = "\(address)::\(module)::\(name)"
         guard !typeParams.isEmpty else { return base }
         return "\(base)<\(typeParams.joined(separator: ", "))>"
@@ -389,11 +599,25 @@ struct BCSReader {
         return "0x" + slice.map { String(format: "%02x", $0) }.joined()
     }
 
+    mutating func readU32() -> UInt32? {
+        guard remaining >= 4 else { return nil }
+        var value: UInt32 = 0
+        for i in 0..<4 {
+            value |= UInt32(bytes[offset + i]) << (i * 8)
+        }
+        offset += 4
+        return value
+    }
+
+    /// Reads a ULEB128 count bounded by remaining bytes so narrowing to `Int` cannot trap.
+    mutating func readCount() -> Int? {
+        guard let len = readULEB128(), len <= UInt64(remaining) else { return nil }
+        return Int(len)
+    }
+
     /// Reads a ULEB128-length-prefixed byte vector and returns its bytes.
     mutating func readBytesVec() -> Data? {
-        guard let len = readULEB128() else { return nil }
-        let count = Int(len)
-        guard remaining >= count else { return nil }
+        guard let count = readCount() else { return nil }
         let slice = bytes[offset..<offset + count]
         offset += count
         return Data(slice)
@@ -405,12 +629,14 @@ struct BCSReader {
         return String(data: data, encoding: .utf8)
     }
 
-    /// Reads an unsigned LEB128 vector-length / enum-discriminant.
+    /// Reads a canonical unsigned LEB128 vector-length / enum-discriminant.
     mutating func readULEB128() -> UInt64? {
         var result: UInt64 = 0
         var shift: UInt64 = 0
         while true {
             guard let byte = readByte() else { return nil }
+            if shift == 63 && byte > 1 { return nil }
+            if shift > 0 && byte == 0 { return nil }
             result |= UInt64(byte & 0x7f) << shift
             if byte & 0x80 == 0 { break }
             shift += 7

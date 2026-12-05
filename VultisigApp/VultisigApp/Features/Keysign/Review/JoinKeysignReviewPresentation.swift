@@ -299,6 +299,14 @@ enum JoinKeysignReviewPresentation {
     /// display copy. Nil for anything else, or when the denom is not the
     /// payload coin's own.
     static func signedTransfer(of payload: KeysignPayload) -> (recipient: String, amount: Decimal)? {
+        if let signSui = payload.signSui {
+            guard let summary = SuiTransactionDataParser.parse(base64TransactionData: signSui.unsignedTxMsg),
+                  let transfer = summary.singleTransfer(for: payload.coin),
+                  let value = Decimal(string: String(transfer.amount)) else {
+                return nil
+            }
+            return (transfer.recipient, value / pow(10, payload.coin.decimals))
+        }
         if let dapp = try? payload.substrateDappPayload {
             return substrateTransfer(dapp, coin: payload.coin)
         }
@@ -423,5 +431,5 @@ enum JoinKeysignReviewPresentation {
 
 private extension KeysignPayload {
     /// To and amount of these payloads come from the signed content, never `toAddress` / `toAmount`.
-    var hasSignedBody: Bool { signDirect != nil || signAmino != nil || (try? substrateDappPayload) != nil }
+    var hasSignedBody: Bool { signDirect != nil || signAmino != nil || signSui != nil || (try? substrateDappPayload) != nil }
 }

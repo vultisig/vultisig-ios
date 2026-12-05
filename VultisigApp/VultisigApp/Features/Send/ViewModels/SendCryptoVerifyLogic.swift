@@ -807,6 +807,20 @@ struct SendCryptoVerifyLogic {
     /// the payload, so a changed input set can move the fee but never the amount.
     @MainActor
     private func assertPlanMatchesDisplayed(tx: SendTransaction, payload: KeysignPayload) async throws {
+        if tx.coin.chain == .sui, tx.fee > .zero {
+            let signedGasBudget: BigInt
+            if case .signSui(let signSui) = payload.signData {
+                guard let summary = SuiTransactionDataParser.parse(base64TransactionData: signSui.unsignedTxMsg) else {
+                    throw HelperError.runtimeError("maxSendPlanChangedError".localized)
+                }
+                signedGasBudget = BigInt(summary.gasBudget)
+            } else {
+                signedGasBudget = payload.chainSpecific.gas
+            }
+            guard signedGasBudget == tx.fee else {
+                throw HelperError.runtimeError("maxSendPlanChangedError".localized)
+            }
+        }
         guard tx.sendMaxAmount, tx.coin.chainType == .UTXO, tx.coin.isNativeToken else { return }
         guard let outcome = try await interactor.plannedOutcome(for: payload) else { return }
         guard outcome.amount == tx.amountInRaw, outcome.fee == tx.fee else {
