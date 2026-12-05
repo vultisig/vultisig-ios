@@ -53,7 +53,9 @@ final class SwapKitTokensCache: DestinationTokenProvider {
         await catalog.setSnapshot(
             SwapKitAssetCatalogSnapshot(
                 buckets: buckets,
-                identifiers: [:]
+                identifiers: [:],
+                providers: [:],
+                unreadProviderChainIds: []
             ),
             fetchedAt: fetchedAt
         )
@@ -68,6 +70,6 @@ final class SwapKitTokensCache: DestinationTokenProvider {
     nonisolated static func mergeByChain(
         responses: [SwapKitTokensResponse]
     ) -> [Chain: DestinationTokenBucket] {
-        SwapKitAssetCatalog.buildSnapshot(responses: responses).buckets
+        SwapKitAssetCatalog.buildSnapshot(responses: responses, unreadProviderChainIds: []).buckets
     }
 }

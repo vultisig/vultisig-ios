@@ -48,8 +48,7 @@ actor SwapKitProviderCache {
     /// snapshot is older than `SwapKitConfig.providerCacheTTL`. Returns `nil`
     /// when the fetch fails *and* we have no prior snapshot. Callers choose
     /// their own fallback policy for that edge: `isEnabled` fails closed for
-    /// offer gating, while `isPairSupported` fails open for error-label
-    /// remapping.
+    /// offer gating.
     func providers(now: Date = Date()) async -> [SwapKitProvider]? {
         do {
             return try await cache.value(
@@ -98,56 +97,9 @@ actor SwapKitProviderCache {
     /// `SwapService.fetchSwapKitQuote` throws `providerNotEnabled` cleanly.
     /// Once a snapshot exists, `providers(now:)` serves it as last-good on a
     /// later fetch failure, so this only bites the genuine no-data edge.
-    ///
-    /// Note the asymmetry with `isPairSupported(...)`, which fails OPEN on the
-    /// same edge: that predicate only governs an error-label re-mapping, so
-    /// failing it closed would merely degrade a message, not block a swap.
     func isEnabled(chain: Chain, now: Date = Date()) async -> Bool {
         guard let providers = await providers(now: now) else { return false }
         return Self.chainEnabled(chain, in: providers)
-    }
-
-    /// Synchronous variant for tests + offline computation. Returns `true`
-    /// iff at least one non-filtered provider entry's `enabledChainIds`
-    /// contains BOTH the source and destination chain ids. The intersection
-    /// requirement on the same provider entry — rather than a union across
-    /// providers — narrows the false-positive surface when re-classifying
-    /// `noRoutesFound` errors as below-minimum amounts: a provider that
-    /// enables both chains is far more likely to actually route between
-    /// them than two providers that each only handle one side.
-    nonisolated static func pairEnabled(
-        fromChain: Chain,
-        toChain: Chain,
-        in providers: [SwapKitProvider]
-    ) -> Bool {
-        let fromId = SwapKitChainIDMapper.swapKitChainId(for: fromChain)
-        let toId = SwapKitChainIDMapper.swapKitChainId(for: toChain)
-        guard !fromId.isEmpty, !toId.isEmpty else { return false }
-        return providers.contains { provider in
-            guard !SwapKitConfig.filteredProviders.contains(provider.provider.uppercased()) else {
-                return false
-            }
-            return provider.enabledChainIds.contains(fromId)
-                && provider.enabledChainIds.contains(toId)
-        }
-    }
-
-    /// Async variant — refreshes the cache and returns whether the (from, to)
-    /// chain pair has at least one non-filtered provider that enables both
-    /// chains. Returns `true` when the providers list can't be loaded
-    /// (fail-OPEN) — the caller treats this as "could plausibly be supported"
-    /// when re-classifying error codes.
-    ///
-    /// This deliberately differs from `isEnabled(chain:)`, which fails CLOSED
-    /// on the same no-snapshot edge. The asymmetry is intentional: `isEnabled`
-    /// gates whether SwapKit is *offered* at all, so the safe default is to
-    /// withhold it; `isPairSupported` only chooses between two error labels
-    /// (a `noRoutesFound` 404 re-mapped to `amountBelowProviderMinimum`), so
-    /// failing it closed would merely show a less specific error message
-    /// rather than prevent a bad swap — not worth withholding the better label.
-    func isPairSupported(fromChain: Chain, toChain: Chain, now: Date = Date()) async -> Bool {
-        guard let providers = await providers(now: now) else { return true }
-        return Self.pairEnabled(fromChain: fromChain, toChain: toChain, in: providers)
     }
 
     /// Replace the snapshot — exposed for tests so they don't have to stand
