@@ -1310,7 +1310,7 @@ private extension BlockChainService {
             )
         }
 
-        let minGasBudget = BigInt(2000)
+        let minGasBudget = SuiConstants.minimumGasBudget
         let defaultBudget = SuiConstants.defaultGasBudget
         let nativeOwned = ownedCoins.filter { SuiCoinType.isNative($0["coinType"] ?? .empty) }
         let maxSingleCoinGas = nativeOwned.map { SuiCoinType.balance(of: $0) }.max() ?? .zero

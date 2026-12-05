@@ -248,7 +248,6 @@ struct SignSuiDisplayView: View {
 
 private extension SignSuiDisplayView {
 
-    /// Renders a PTB argument reference, mirroring the Windows `renderArgument`.
     static func sourceLabel(for source: SuiPtbInput.FundsWithdrawalSource) -> String {
         switch source {
         case .sender:
@@ -260,6 +259,7 @@ private extension SignSuiDisplayView {
         }
     }
 
+    /// Renders a PTB argument reference, mirroring the Windows `renderArgument`.
     static func renderArgument(_ argument: SuiArgument) -> String {
         switch argument {
         case .gasCoin:
