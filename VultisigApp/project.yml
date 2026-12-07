@@ -105,7 +105,7 @@ packages:
     revision: d72ee89b5948ed78792d344f1146cb2bfdd1e377
   WalletCore:
     url: https://github.com/vultisig/walletcore-spm
-    exactVersion: 4.9.3
+    exactVersion: 4.10.1
   ZIPFoundation:
     url: https://github.com/weichsel/ZIPFoundation
     from: 0.9.0
