@@ -112,8 +112,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/vultisig/walletcore-spm",
       "state" : {
-        "revision" : "5530f791df2064ae1966753be87d9497c585e65a",
-        "version" : "4.9.3"
+        "revision" : "c29bdec91ce3381c5488d3d063b4e800caa40c5c",
+        "version" : "4.10.1"
       }
     },
     {
