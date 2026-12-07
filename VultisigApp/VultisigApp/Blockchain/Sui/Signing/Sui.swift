@@ -137,7 +137,7 @@ enum SuiHelper {
     }
 
     /// Builds a WalletCore `SuiObjectRef` from a validated coin-object dictionary.
-    private static func objectRef(from coin: [String: String]) throws -> SuiObjectRef {
+    static func objectRef(from coin: [String: String]) throws -> SuiObjectRef {
         guard let objectID = coin["objectID"], !objectID.isEmpty,
               let versionString = coin["version"], let version = UInt64(versionString),
               let objectDigest = coin["objectDigest"], !objectDigest.isEmpty else {

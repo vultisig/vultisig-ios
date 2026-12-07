@@ -817,7 +817,7 @@ struct SendCryptoVerifyLogic {
             } else {
                 signedGasBudget = payload.chainSpecific.gas
             }
-            guard signedGasBudget == tx.fee else {
+            guard signedGasBudget <= tx.fee else {
                 throw HelperError.runtimeError("maxSendPlanChangedError".localized)
             }
         }

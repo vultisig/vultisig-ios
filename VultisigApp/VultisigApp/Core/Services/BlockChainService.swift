@@ -1363,11 +1363,7 @@ private extension BlockChainService {
             } catch is CancellationError {
                 throw CancellationError()
             } catch let error as SuiService.Errors {
-                if case .simulationFailed = error { throw error }
-                logger.warning(
-                    "Sui address-balance dry run failed, using default gas budget: \(error.localizedDescription, privacy: .private)"
-                )
-                nextBudget = SuiConstants.fallbackGasBudget
+                throw error
             } catch let error as SuiRPCError {
                 throw error
             } catch {
@@ -1387,6 +1383,6 @@ private extension BlockChainService {
             currentAmount = nextAmount
             currentPlan = nextPlan
         }
-        throw HelperError.runtimeError("maxSendPlanChangedError".localized)
+        throw HelperError.runtimeError("suiGasEstimateUnsettledError".localized)
     }
 }

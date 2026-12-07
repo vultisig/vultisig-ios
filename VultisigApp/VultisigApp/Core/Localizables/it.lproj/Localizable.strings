@@ -1607,6 +1607,7 @@
 "success" = "Successo";
 "successful" = "Riuscita";
 "successfully" = "con successo";
+"suiGasEstimateUnsettledError" = "La stima della commissione di rete continuava a cambiare. Attendi un momento e riprova.";
 "suiMergeInto" = "Unisci in";
 "suiMutable" = "Modificabile";
 "suiObjectsTo" = "Oggetti a";

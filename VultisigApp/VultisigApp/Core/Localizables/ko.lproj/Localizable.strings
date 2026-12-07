@@ -1607,6 +1607,7 @@
 "success" = "성공";
 "successful" = "성공적";
 "successfully" = "성공적으로";
+"suiGasEstimateUnsettledError" = "네트워크 수수료 예상치가 계속 바뀌었습니다. 잠시 후 다시 시도하세요.";
 "suiMergeInto" = "병합 대상";
 "suiMutable" = "변경 가능";
 "suiObjectsTo" = "객체 대상";

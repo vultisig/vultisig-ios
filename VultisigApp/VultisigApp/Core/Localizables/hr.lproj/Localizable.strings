@@ -1607,6 +1607,7 @@
 "success" = "Uspjeh";
 "successful" = "Uspješno";
 "successfully" = "uspješno";
+"suiGasEstimateUnsettledError" = "Procjena mrežne naknade stalno se mijenjala. Pričekajte trenutak i pokušajte ponovno.";
 "suiMergeInto" = "Spoji u";
 "suiMutable" = "Promjenjivo";
 "suiObjectsTo" = "Objekti za";

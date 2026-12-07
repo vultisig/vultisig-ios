@@ -785,6 +785,29 @@ final class SendCryptoVerifyViewModelTests: XCTestCase {
         XCTAssertEqual(interactor.validateUtxosIfNeededCalls.first?.ticker, "BTC")
     }
 
+    /// A Sui gas budget is a ceiling on the charge: signing below the displayed
+    /// fee can never cost more than the user approved, signing above it can.
+    func testValidateFormSignsSuiAtOrBelowTheDisplayedGasBudget() async throws {
+        let interactor = MockSendInteractor()
+        let sui = makeCoin(.sui, ticker: "SUI", decimals: 9, isNative: true, rawBalance: "10000000000")
+        let tx = try makeTransaction(coin: sui, fee: BigInt(3_000_000))
+        let vm = SendCryptoVerifyViewModel(transaction: tx, interactor: interactor)
+        vm.isAddressCorrect = true
+        vm.isAmountCorrect = true
+
+        interactor.fetchChainSpecificStub = { _ in .Sui(referenceGasPrice: 750, coins: [], gasBudget: BigInt(2_500_000)) }
+        _ = try await vm.validateForm()
+
+        interactor.fetchChainSpecificStub = { _ in .Sui(referenceGasPrice: 750, coins: [], gasBudget: BigInt(3_000_001)) }
+        do {
+            _ = try await vm.validateForm()
+            XCTFail("a budget above the displayed fee must not be signed")
+        } catch {
+            XCTAssertEqual((error as? HelperError)?.errorDescription,
+                           NSLocalizedString("maxSendPlanChangedError", comment: ""))
+        }
+    }
+
     // MARK: - validateForm — native EVM MAX re-fit against the signed fee
 
     /// The amount on screen came from one fee reading; the payload is built from

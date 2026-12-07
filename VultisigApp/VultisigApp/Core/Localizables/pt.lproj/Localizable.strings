@@ -1607,6 +1607,7 @@
 "success" = "Sucesso";
 "successful" = "Bem-sucedida";
 "successfully" = "com sucesso";
+"suiGasEstimateUnsettledError" = "A estimativa da taxa de rede continuou mudando. Aguarde um momento e tente novamente.";
 "suiMergeInto" = "Mesclar em";
 "suiMutable" = "Mutável";
 "suiObjectsTo" = "Objetos para";

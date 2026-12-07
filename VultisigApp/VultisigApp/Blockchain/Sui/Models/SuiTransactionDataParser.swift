@@ -69,24 +69,35 @@ struct SuiTransactionDataSummary: Equatable {
             }
             let prefix = commands.prefix(splitIndex)
             if let withdrawal = withdrawals.first {
-                guard prefix.count == 2,
-                      SuiCoinType.matches(withdrawal.coinType, expectedType),
-                      isMatchingRedeemFunds(prefix[0], withdrawalIndex: withdrawal.index, coinType: withdrawal.coinType),
-                      case let .mergeCoins(dest, sources) = prefix[1],
+                // `[redeem, MergeCoins(target, [Result(0), Input...])]`, or WalletCore's
+                // `[MergeCoins(target, [Input...]), redeem, MergeCoins(target, [Result(1)])]`.
+                let redeemIndex: Int
+                switch prefix.count {
+                case 2:
+                    redeemIndex = 0
+                case 3:
+                    guard case let .mergeCoins(dest, sources) = prefix[0],
+                          dest == targetCoin,
+                          !sources.isEmpty,
+                          sources.allSatisfy(Self.isInput) else { return nil }
+                    redeemIndex = 1
+                default:
+                    return nil
+                }
+                let redeemed = SuiArgument.result(index: redeemIndex)
+                guard SuiCoinType.matches(withdrawal.coinType, expectedType),
+                      isMatchingRedeemFunds(prefix[redeemIndex], withdrawalIndex: withdrawal.index, coinType: withdrawal.coinType),
+                      case let .mergeCoins(dest, sources) = prefix[redeemIndex + 1],
                       dest == targetCoin,
-                      sources.contains(.result(index: 0)),
-                      sources.allSatisfy({
-                          if case .result(index: 0) = $0 { return true }
-                          if case .input = $0 { return true }
-                          return false
-                      }) else { return nil }
+                      sources.contains(redeemed),
+                      sources.allSatisfy({ $0 == redeemed || Self.isInput($0) }) else { return nil }
                 return (recipient, splitAmount)
             }
             guard prefix.count <= 1 else { return nil }
             if let merge = prefix.first {
                 guard case let .mergeCoins(dest, sources) = merge,
                       dest == targetCoin,
-                      sources.allSatisfy({ if case .input = $0 { return true }; return false }) else {
+                      sources.allSatisfy(Self.isInput) else {
                     return nil
                 }
             }
@@ -96,6 +107,11 @@ struct SuiTransactionDataSummary: Equatable {
         default:
             return nil
         }
+    }
+
+    private static func isInput(_ argument: SuiArgument) -> Bool {
+        if case .input = argument { return true }
+        return false
     }
 
     private func isMatchingRedeemFunds(_ command: SuiCommand, withdrawalIndex: Int, coinType: String) -> Bool {
@@ -300,21 +316,15 @@ enum SuiTransactionDataParser {
         }
     }
 
-    /// Option<AllowedProposers { epoch: u64, proposers: non-empty strictly ascending Vec<u32> }>.
+    /// Option<AllowedProposers { epoch: u64, proposers: Vec<u32> }>.
     private static func skipAllowedProposers(_ reader: inout BCSReader) -> Bool {
         switch reader.readByte() {
         case 0:
             return true
         case 1:
-            guard reader.skip(8), let count = reader.readULEB128(), count > 0,
+            guard reader.skip(8), let count = reader.readULEB128(),
                   count <= UInt64(reader.remaining / 4) else { return false }
-            var previous: UInt32?
-            for _ in 0..<Int(count) {
-                guard let proposer = reader.readU32() else { return false }
-                if let prev = previous, proposer <= prev { return false }
-                previous = proposer
-            }
-            return true
+            return reader.skip(Int(count) * 4)
         default:
             return false
         }
@@ -597,16 +607,6 @@ struct BCSReader {
         let slice = bytes[offset..<offset + 32]
         offset += 32
         return "0x" + slice.map { String(format: "%02x", $0) }.joined()
-    }
-
-    mutating func readU32() -> UInt32? {
-        guard remaining >= 4 else { return nil }
-        var value: UInt32 = 0
-        for i in 0..<4 {
-            value |= UInt32(bytes[offset + i]) << (i * 8)
-        }
-        offset += 4
-        return value
     }
 
     /// Reads a ULEB128 count bounded by remaining bytes so narrowing to `Int` cannot trap.

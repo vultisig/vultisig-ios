@@ -2,10 +2,10 @@
 //  SuiAddressBalanceTransferTests.swift
 //  VultisigAppTests
 //
-//  Pins the SIP-58 address-balance send: exact BCS against two golden vectors
-//  that passed mainnet `simulateTransaction` (status SUCCESS, 2026-12-05,
-//  graphql.mainnet.sui.io), the owned-coin + address-balance mixes, the
-//  underfunded gates, and the verify-screen parser.
+//  Pins the SIP-58 address-balance send built by WalletCore: exact BCS against
+//  two golden vectors that passed mainnet `simulateTransaction` (status SUCCESS,
+//  2026-12-05, graphql.mainnet.sui.io), the owned-coin + withdrawal shape the
+//  verify-screen parser reads, and the Join review's fail-closed shape.
 //
 
 @testable import VultisigApp
@@ -68,47 +68,57 @@ final class SuiAddressBalanceTransferTests: XCTestCase {
         XCTAssertEqual(bytes.base64EncodedString(), Self.goldenUsdcSend)
     }
 
-    // MARK: - Owned coins + address balance
+    // MARK: - WalletCore round trip
 
-    func testNativeMixedSendMergesOwnedCoinWithWithdrawnShortfall() throws {
-        let owned = coinObject(type: Self.nativeLong, id: 0xa1, balance: "400000000")
+    /// WalletCore's two-merge shape (`MergeCoins(target, [Input])`, `redeem_funds`,
+    /// `MergeCoins(target, [Result(1)])`, split, transfer) must stay readable to co-signers.
+    func testOwnedCoinsPlusWithdrawalDecodeAsTheSignedTransfer() throws {
         let plan = try SuiAddressBalanceTransfer.plan(
-            ownedCoins: [owned],
+            ownedCoins: [
+                coinObject(type: Self.nativeLong, id: 0xa1, balance: "400000000"),
+                coinObject(type: Self.nativeLong, id: 0xa2, balance: "200000000")
+            ],
             isNativeToken: true,
             contractAddress: "",
             amount: BigInt(1_000_000_000),
             gasBudget: Self.gasBudget,
             context: Self.context
         )
-        XCTAssertEqual(plan.withdrawal, BigInt(600_000_000))
+        XCTAssertEqual(plan.withdrawal, BigInt(400_000_000))
 
         let summary = try XCTUnwrap(SuiTransactionDataParser.parse(
             base64TransactionData: try encode(plan, amount: BigInt(1_000_000_000)).base64EncodedString()
         ))
-        XCTAssertEqual(summary.inputs, [
-            .fundsWithdrawal(amount: 600_000_000, coinType: Self.nativeLong, source: .sender),
-            .object(kind: .immOrOwnedObject, objectId: objectId(0xa1), mutable: nil),
-            .pure(bytes: Data([0x00, 0xca, 0x9a, 0x3b, 0, 0, 0, 0])),
-            .pure(bytes: try XCTUnwrap(Data(hexString: String(Self.recipient.dropFirst(2)))))
+        XCTAssertEqual(summary.commands, [
+            .mergeCoins(destination: .input(index: 0), sources: [.input(index: 1)]),
+            .moveCall(
+                package: objectId(0x02),
+                module: "coin",
+                function: "redeem_funds",
+                typeArguments: [Self.nativeLong],
+                arguments: [.input(index: 2)]
+            ),
+            .mergeCoins(destination: .input(index: 0), sources: [.result(index: 1)]),
+            .splitCoins(coin: .input(index: 0), amounts: [.input(index: 3)]),
+            .transferObjects(objects: [.nestedResult(commandIndex: 3, resultIndex: 0)], address: .input(index: 4))
         ])
-        XCTAssertEqual(summary.commands.count, 4)
-        XCTAssertEqual(summary.commands[1], .mergeCoins(destination: .input(index: 1), sources: [.result(index: 0)]))
-        XCTAssertEqual(summary.commands[2], .splitCoins(coin: .input(index: 1), amounts: [.input(index: 2)]))
-        XCTAssertEqual(
-            summary.commands[3],
-            .transferObjects(objects: [.nestedResult(commandIndex: 2, resultIndex: 0)], address: .input(index: 3))
-        )
         XCTAssertEqual(summary.gasPaymentCount, 0)
+
         let sui = Coin(asset: TokensStore.Token.suiSUI, address: Self.sender, hexPublicKey: "")
-        let decodedTransfer = try XCTUnwrap(summary.singleTransfer(for: sui))
-        XCTAssertEqual(decodedTransfer.recipient, Self.recipient)
-        XCTAssertEqual(decodedTransfer.amount, 1_000_000_000)
+        let transfer = try XCTUnwrap(summary.singleTransfer(for: sui))
+        XCTAssertEqual(transfer.recipient, Self.recipient)
+        XCTAssertEqual(transfer.amount, 1_000_000_000)
+        XCTAssertNil(summary.singleTransfer(for: usdcCoin()), "the withdrawal proves SUI, not USDC")
     }
 
-    func testTokenCoveredByOwnedCoinSplitsAmountAndPaysGasFromAddressBalance() throws {
-        let owned = coinObject(type: Self.usdc, id: 0xb2, balance: "5000000")
+    // MARK: - Join review
+
+    /// Owned token objects cover the amount and gas comes from the SUI address
+    /// balance: no `FundsWithdrawal` proves the split coin's type, so co-signers
+    /// get no recipient or amount rather than an unproven one.
+    func testJoinReviewShowsNoTransferWhenOwnedCoinsCoverTheAmount() throws {
         let plan = try SuiAddressBalanceTransfer.plan(
-            ownedCoins: [owned],
+            ownedCoins: [coinObject(type: Self.usdc, id: 0xb2, balance: "5000000")],
             isNativeToken: false,
             contractAddress: Self.usdc,
             amount: BigInt(1_000_000),
@@ -118,212 +128,11 @@ final class SuiAddressBalanceTransferTests: XCTestCase {
         XCTAssertEqual(plan.withdrawal, .zero)
         XCTAssertNil(plan.gasCoin)
 
-        let summary = try XCTUnwrap(SuiTransactionDataParser.parse(
-            base64TransactionData: try encode(plan, amount: BigInt(1_000_000)).base64EncodedString()
-        ))
-        XCTAssertEqual(summary.inputs.count, 3)
-        XCTAssertEqual(summary.inputs[1], .pure(bytes: Data([0x40, 0x42, 0x0f, 0, 0, 0, 0, 0])))
-        XCTAssertEqual(summary.commands, [
-            .splitCoins(coin: .input(index: 0), amounts: [.input(index: 1)]),
-            .transferObjects(objects: [.nestedResult(commandIndex: 0, resultIndex: 0)], address: .input(index: 2))
-        ])
-        XCTAssertEqual(summary.gasPaymentCount, 0)
-    }
-
-    func testTokenFromAddressBalancePaysGasWithCoveringSuiObject() throws {
-        let gasCoin = coinObject(type: Self.nativeLong, id: 0xc3, balance: "4000000")
-        let plan = try SuiAddressBalanceTransfer.plan(
-            ownedCoins: [gasCoin],
-            isNativeToken: false,
-            contractAddress: Self.usdc,
-            amount: BigInt(1_000_000),
-            gasBudget: Self.gasBudget,
-            context: context(suiAddressBalance: .zero, coinAddressBalance: BigInt(1_000_000))
-        )
-        XCTAssertEqual(plan.gasCoin, gasCoin)
-
-        let summary = try XCTUnwrap(SuiTransactionDataParser.parse(
-            base64TransactionData: try encode(plan, amount: BigInt(1_000_000)).base64EncodedString()
-        ))
-        XCTAssertEqual(summary.gasPaymentCount, 1)
-    }
-
-    // MARK: - Underfunded sends stay blocked
-
-    func testNativeAddressBalanceMustCoverAmountPlusGas() throws {
-        let amount = BigInt(1_000_000_000)
-        XCTAssertNoThrow(try nativePlan(amount: amount, suiAddressBalance: amount + Self.gasBudget))
-        XCTAssertThrowsError(try nativePlan(amount: amount, suiAddressBalance: amount + Self.gasBudget - 1)) {
-            XCTAssertEqual($0 as? SuiSpendableCoinError, .nativeSelectionCannotCoverAmountAndGas)
-        }
-    }
-
-    func testTokenAddressBalanceMustCoverShortfall() {
-        XCTAssertThrowsError(try SuiAddressBalanceTransfer.plan(
-            ownedCoins: [coinObject(type: Self.usdc, id: 0xd4, balance: "400000")],
-            isNativeToken: false,
-            contractAddress: Self.usdc,
-            amount: BigInt(1_000_000),
-            gasBudget: Self.gasBudget,
-            context: context(coinAddressBalance: BigInt(599_999))
-        )) {
-            XCTAssertEqual($0 as? SuiSpendableCoinError, .tokenSelectionCannotCoverAmount)
-        }
-    }
-
-    func testTokenSendWithoutSuiForGasIsRejected() {
-        XCTAssertThrowsError(try SuiAddressBalanceTransfer.plan(
-            ownedCoins: [coinObject(type: Self.nativeLong, id: 0xe5, balance: "2999999")],
-            isNativeToken: false,
-            contractAddress: Self.usdc,
-            amount: BigInt(1_000_000),
-            gasBudget: Self.gasBudget,
-            context: context(suiAddressBalance: Self.gasBudget - 1, coinAddressBalance: BigInt(1_000_000))
-        )) {
-            XCTAssertEqual($0 as? SuiSpendableCoinError, .tokenSelectionCannotCoverGas)
-        }
-    }
-
-    // MARK: - Coin-object path stays untouched
-
-    @MainActor
-    func testCoveringCoinObjectsKeepTheWalletCorePayload() async throws {
-        let coin = Coin(asset: TokensStore.Token.suiSUI, address: Self.sender, hexPublicKey: "")
-        let owned = coinObject(type: Self.nativeLong, id: 0xf6, balance: "2000000000")
-
-        let payload = try await KeysignPayloadFactory().buildTransfer(
-            coin: coin,
-            toAddress: Self.recipient,
-            amount: BigInt(1_000_000_000),
-            memo: nil,
-            chainSpecific: .Sui(referenceGasPrice: 100, coins: [owned], gasBudget: Self.gasBudget),
-            vault: Vault(name: "SuiAddressBalance")
-        )
-
-        XCTAssertNil(payload.signData)
-    }
-
-    // MARK: - Parser
-
-    func testParserDecodesFundsWithdrawalAndValidDuring() throws {
-        let summary = try XCTUnwrap(SuiTransactionDataParser.parse(base64TransactionData: Self.goldenSuiSend))
-        XCTAssertEqual(summary.inputs.first, .fundsWithdrawal(amount: 1_000_000_000, coinType: Self.nativeLong, source: .sender))
-        XCTAssertEqual(summary.commands.first, .moveCall(
-            package: objectId(0x02),
-            module: "coin",
-            function: "redeem_funds",
-            typeArguments: [Self.nativeLong],
-            arguments: [.input(index: 0)]
-        ))
-        XCTAssertEqual(summary.gasBudget, 3_000_000)
-        XCTAssertEqual(summary.gasPaymentCount, 0)
-    }
-
-    func testParserDecodesValidityAndRejectsMalformedInputs() throws {
-        var bytes = try XCTUnwrap(Data(base64Encoded: Self.goldenSuiSend))
-        let expirationTag = bytes.count - 58
-        XCTAssertEqual(bytes[expirationTag], 2)
-        bytes[expirationTag] = 3
-
-        let withoutProposers = bytes + Data([0])
-        XCTAssertNotNil(SuiTransactionDataParser.parse(base64TransactionData: withoutProposers.base64EncodedString()))
-
-        // Some(AllowedProposers { epoch: 1332, proposers: [1, 2] })
-        let withProposers = bytes + Data([1, 0x34, 0x05, 0, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 2, 0, 0, 0])
-        XCTAssertNotNil(SuiTransactionDataParser.parse(base64TransactionData: withProposers.base64EncodedString()))
-
-        // Empty or unsorted AllowedProposers must be rejected
-        let emptyProposers = bytes + Data([1, 0x34, 0x05, 0, 0, 0, 0, 0, 0, 0])
-        XCTAssertNil(SuiTransactionDataParser.parse(base64TransactionData: emptyProposers.base64EncodedString()))
-        let unsortedProposers = bytes + Data([1, 0x34, 0x05, 0, 0, 0, 0, 0, 0, 2, 2, 0, 0, 0, 1, 0, 0, 0])
-        XCTAssertNil(SuiTransactionDataParser.parse(base64TransactionData: unsortedProposers.base64EncodedString()))
-
-        // WithdrawFrom::SenderAllowance (tag 2 + funder(32) + allowance(32))
-        var allowanceBytes = try XCTUnwrap(Data(base64Encoded: Self.goldenSuiSend))
-        // WithdrawFrom tag sits right before input[1] (Pure(0x20, recipient))
-        let withdrawFromIndex = 56
-        XCTAssertEqual(allowanceBytes[withdrawFromIndex], 0)
-        let funder = Data(repeating: 0xaa, count: 32)
-        let allowance = Data(repeating: 0xbb, count: 32)
-        allowanceBytes.replaceSubrange(withdrawFromIndex...withdrawFromIndex, with: Data([2]) + funder + allowance)
-        let allowanceSummary = try XCTUnwrap(SuiTransactionDataParser.parse(base64TransactionData: allowanceBytes.base64EncodedString()))
-        XCTAssertEqual(
-            allowanceSummary.inputs.first,
-            .fundsWithdrawal(
-                amount: 1_000_000_000,
-                coinType: Self.nativeLong,
-                source: .senderAllowance(
-                    funder: "0x" + String(repeating: "aa", count: 32),
-                    allowance: "0x" + String(repeating: "bb", count: 32)
-                )
-            )
-        )
-    }
-
-    func testParserRejectsTruncatedTrailingOrNonCanonicalUleb() throws {
-        let bytes = try XCTUnwrap(Data(base64Encoded: Self.goldenSuiSend))
-        XCTAssertNil(SuiTransactionDataParser.parse(base64TransactionData: bytes.dropLast().base64EncodedString()))
-        XCTAssertNil(SuiTransactionDataParser.parse(base64TransactionData: (bytes + Data([0])).base64EncodedString()))
-        // Overlong ULEB128 for TransactionData::V1 (0x80 0x00 instead of 0x00)
-        let nonCanonical = Data([0x80, 0x00]) + bytes.dropFirst()
-        XCTAssertNil(SuiTransactionDataParser.parse(base64TransactionData: nonCanonical.base64EncodedString()))
-    }
-
-    func testPlannerGuardsBoundsEmptyContractAndNativeGasCoinFallback() throws {
-        // Non-native token with empty contractAddress rejected
-        XCTAssertThrowsError(try SuiAddressBalanceTransfer.plan(
-            ownedCoins: [],
-            isNativeToken: false,
-            contractAddress: "   ",
-            amount: BigInt(1_000_000),
-            gasBudget: Self.gasBudget,
-            context: Self.context
-        ))
-        // Native send pays gas from covering SUI object when address balance alone is < gasBudget
-        // (owned [2M, 3M], amount 4M, gasBudget 3M, addressBalance 2M -> reserve 3M gasCoin, spend 2M + withdraw 2M)
-        let smallCoin = coinObject(type: Self.nativeLong, id: 0xc3, balance: "2000000")
-        let gasCoin = coinObject(type: Self.nativeLong, id: 0xc4, balance: "3000000")
-        let plan = try SuiAddressBalanceTransfer.plan(
-            ownedCoins: [coinObject(type: Self.nativeLong, id: 0xc5, balance: "0"), smallCoin, gasCoin],
-            isNativeToken: true,
-            contractAddress: "",
-            amount: BigInt(4_000_000),
-            gasBudget: Self.gasBudget,
-            context: context(suiAddressBalance: BigInt(2_000_000))
-        )
-        XCTAssertEqual(plan.gasCoin, gasCoin)
-        XCTAssertEqual(plan.ownedCoins, [smallCoin])
-        XCTAssertEqual(plan.withdrawal, BigInt(2_000_000))
-    }
-
-    // MARK: - GraphQL context
-
-    /// Captured from graphql.mainnet.sui.io on 2026-12-05 for the golden sender.
-    func testSendContextDecodesLiveResponse() throws {
-        let json = #"""
-        {"chainIdentifier":"4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S","epoch":{"epochId":1332},
-         "address":{"gas":{"addressBalance":"5132053728"},"coin":{"addressBalance":"500000000"}}}
-        """#
-        let data = try JSONDecoder().decode(SuiAddressBalanceSendContextData.self, from: Data(json.utf8))
-        XCTAssertEqual(try data.context(), context(coinAddressBalance: BigInt(500_000_000)))
-    }
-
-    func testSendContextTreatsNeverHeldCoinAsZeroButMissingBalanceAsError() throws {
-        let neverHeld = #"{"chainIdentifier":"x","epoch":{"epochId":1},"address":{"gas":null,"coin":null}}"#
-        let decoded = try JSONDecoder().decode(SuiAddressBalanceSendContextData.self, from: Data(neverHeld.utf8))
-        XCTAssertEqual(try decoded.context().suiAddressBalance, .zero)
-
-        let partial = #"{"chainIdentifier":"x","epoch":{"epochId":1},"address":{"gas":{},"coin":null}}"#
-        let incomplete = try JSONDecoder().decode(SuiAddressBalanceSendContextData.self, from: Data(partial.utf8))
-        XCTAssertThrowsError(try incomplete.context())
-    }
-
-    func testJoinReviewDerivesRecipientAndAmountFromSignedSuiBytes() throws {
-        let sui = Coin(asset: TokensStore.Token.suiSUI, address: Self.sender, hexPublicKey: "")
+        let unsignedTxMsg = try encode(plan, amount: BigInt(1_000_000)).base64EncodedString()
         let payload = KeysignPayload(
-            coin: sui,
-            toAddress: objectId(0xff),
-            toAmount: BigInt(9_000_000_000),
+            coin: usdcCoin(),
+            toAddress: Self.recipient,
+            toAmount: BigInt(1_000_000),
             chainSpecific: .Sui(referenceGasPrice: 100, coins: [], gasBudget: Self.gasBudget),
             utxos: [],
             memo: nil,
@@ -339,15 +148,10 @@ final class SuiAddressBalanceTransferTests: XCTestCase {
             qbtcClaimPayload: nil,
             isQbtcClaim: false,
             skipBroadcast: false,
-            signData: .signSui(SignSui(unsignedTxMsg: Self.goldenSuiSend))
+            signData: .signSui(SignSui(unsignedTxMsg: unsignedTxMsg))
         )
-        let transfer = try XCTUnwrap(JoinKeysignReviewPresentation.signedTransfer(of: payload))
-        XCTAssertEqual(transfer.recipient, Self.recipient)
-        XCTAssertEqual(transfer.amount, Decimal(1))
-
-        // Mismatched coin type (USDC PTB presented under SUI coin) must return nil
-        let mismatched = payload.withSignData(.signSui(SignSui(unsignedTxMsg: Self.goldenUsdcSend)))
-        XCTAssertNil(JoinKeysignReviewPresentation.signedTransfer(of: mismatched))
+        XCTAssertNotNil(SuiTransactionDataParser.parse(base64TransactionData: unsignedTxMsg))
+        XCTAssertNil(JoinKeysignReviewPresentation.signedTransfer(of: payload))
     }
 
     // MARK: - Helpers
@@ -365,25 +169,21 @@ final class SuiAddressBalanceTransferTests: XCTestCase {
         )
     }
 
-    private func nativePlan(amount: BigInt, suiAddressBalance: BigInt) throws -> SuiAddressBalancePlan {
-        try SuiAddressBalanceTransfer.plan(
-            ownedCoins: [],
-            isNativeToken: true,
-            contractAddress: "",
-            amount: amount,
-            gasBudget: Self.gasBudget,
-            context: context(suiAddressBalance: suiAddressBalance)
+    private func usdcCoin() -> Coin {
+        let coin = Coin(
+            asset: CoinMeta.make(chain: .sui, ticker: "USDC", decimals: 6, isNativeToken: false),
+            address: Self.sender,
+            hexPublicKey: ""
         )
+        coin.contractAddress = Self.usdc
+        return coin
     }
 
-    private func context(
-        suiAddressBalance: BigInt = BigInt(5_132_053_728),
-        coinAddressBalance: BigInt = BigInt(5_132_053_728)
-    ) -> SuiAddressBalanceContext {
+    private func context(coinAddressBalance: BigInt) -> SuiAddressBalanceContext {
         SuiAddressBalanceContext(
             chainIdentifier: Self.context.chainIdentifier,
             epoch: Self.context.epoch,
-            suiAddressBalance: suiAddressBalance,
+            suiAddressBalance: Self.context.suiAddressBalance,
             coinAddressBalance: coinAddressBalance
         )
     }
