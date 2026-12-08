@@ -108,7 +108,8 @@ struct AppMigrationService {
             TonGramDefiPositionsMigration(),
             StakePositionCeilingMigration(),
             RemoveKujiraMigration(),
-            RemoveKujiraMigration(chain: .blast, version: 7)
+            RemoveKujiraMigration(chain: .blast, version: 7),
+            SuiSendDecimalsMigration()
         ]
     }
 }
