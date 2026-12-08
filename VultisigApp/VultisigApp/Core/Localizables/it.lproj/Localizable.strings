@@ -1552,7 +1552,6 @@
 "solanaAddressLookupTableErrorUninitialized" = "L'Address Lookup Table %@ non è inizializzata";
 "solanaAddressLookupTableErrorUnsupportedEncoding" = "L'Address Lookup Table %@ è stata restituita in una codifica inattesa";
 "solanaAddressLookupTableErrorWrongOwner" = "L'account %1$@ appartiene a %2$@, non al programma Address Lookup Table";
-"solanaBatchSigningNotSupported" = "La firma di più transazioni Solana contemporaneamente non è ancora supportata.";
 "solanaStakingActionDelegate" = "Stake";
 "solanaStakingActionUnstake" = "Ritira stake";
 "solanaStakingActionWithdraw" = "Preleva";

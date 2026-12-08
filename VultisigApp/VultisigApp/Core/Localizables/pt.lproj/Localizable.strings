@@ -1552,7 +1552,6 @@
 "solanaAddressLookupTableErrorUninitialized" = "A tabela de consulta de endereços %@ não está inicializada";
 "solanaAddressLookupTableErrorUnsupportedEncoding" = "A tabela de consulta de endereços %@ foi devolvida numa codificação inesperada";
 "solanaAddressLookupTableErrorWrongOwner" = "A conta %1$@ pertence a %2$@, não ao programa Address Lookup Table";
-"solanaBatchSigningNotSupported" = "Assinar várias transações Solana de uma vez ainda não é suportado.";
 "solanaStakingActionDelegate" = "Fazer stake";
 "solanaStakingActionUnstake" = "Cancelar stake";
 "solanaStakingActionWithdraw" = "Sacar";

@@ -319,7 +319,7 @@ extension SigningGoldenFactory {
                 )
             },
             imageHashes: { try SolanaHelper.getPreSignedImageHash(keysignPayload: $0) },
-            signedTransaction: { .regular(try SolanaHelper.getSignedTransaction(keysignPayload: $0, signatures: $1)) }
+            signedTransaction: { try SolanaHelper.getSignedTransaction(keysignPayload: $0, signatures: $1) }
         )
     }
 
