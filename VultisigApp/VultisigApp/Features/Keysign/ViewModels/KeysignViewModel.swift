@@ -1190,10 +1190,31 @@ class KeysignViewModel: ObservableObject {
                 self.txid = regularTxHash
 
             case .solanaBatch(let transactions):
-                // In order, stopping at the first failure. The first
+                // In order, stopping at the first failure. A transaction a
+                // co-signer already sent fails here as a duplicate: it counts
+                // once its own hash is positively on chain. The first
                 // transaction's hash stands for the batch.
-                for transaction in transactions {
-                    _ = try await SolanaService.shared.sendSolanaTransaction(encodedTransaction: transaction.rawTransaction)
+                var accepted: [String] = []
+                do {
+                    for transaction in transactions {
+                        do {
+                            _ = try await SolanaService.shared.sendSolanaTransaction(encodedTransaction: transaction.rawTransaction)
+                        } catch where !Self.isCancellation(error) {
+                            guard await isAlreadyOnChain(transactionType: .regular(transaction)) else { throw error }
+                        }
+                        accepted.append(transaction.transactionHash)
+                    }
+                } catch {
+                    // What already landed stays tracked though the batch failed.
+                    for hash in accepted {
+                        savePendingTransaction(txHash: hash)
+                    }
+                    // A re-sign would give the landed prefix a fresh blockhash
+                    // and run it a second time.
+                    if !accepted.isEmpty, error is RetryableBroadcastError {
+                        throw HelperError.runtimeError(error.localizedDescription)
+                    }
+                    throw error
                 }
                 self.txid = transactionType.transactionHash
             }
@@ -1223,7 +1244,8 @@ class KeysignViewModel: ObservableObject {
         }
     }
 
-    private func savePendingTransaction() {
+    private func savePendingTransaction(txHash: String? = nil) {
+        let txid = txHash ?? self.txid
         guard let keysignPayload = keysignPayload,
               !txid.isEmpty,
               txid != "Transaction already broadcasted." else {
