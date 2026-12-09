@@ -739,7 +739,7 @@ final class SolanaHelperTests: XCTestCase {
         ).base64EncodedString()
     }
 
-    private func makeSignSolanaPayload(rawTransactions: [String]) throws -> KeysignPayload {
+    private func makeSignSolanaPayload(rawTransactions: [String], skipBroadcast: Bool = false) throws -> KeysignPayload {
         KeysignPayload(
             coin: makeCoin(privateKey: try makeSignerKey()),
             toAddress: try makeRecipientAddress(),
@@ -765,23 +765,29 @@ final class SolanaHelperTests: XCTestCase {
             tronTransferAssetContractPayload: nil,
             qbtcClaimPayload: nil,
             isQbtcClaim: false,
-            skipBroadcast: false,
+            skipBroadcast: skipBroadcast,
             signData: .signSolana(SignSolana(proto: .with { $0.rawTransactions = rawTransactions }))
         )
     }
 
-    /// A multi-transaction Solana batch (signAllTransactions, N>1) must be
-    /// rejected here — the single pre-ceremony chokepoint reached on BOTH the
-    /// initiator and the co-signer before peer discovery. getSignedTransaction
-    /// only supports one raw transaction, so without this fail-fast guard the
-    /// user would physically approve the entire multi-device keysign ceremony
-    /// and only then hit an opaque post-ceremony failure.
-    func testGetPreSignedImageHashRejectsMultipleRawTransactions() throws {
+    /// A batch that would be broadcast is refused before the ceremony:
+    /// getSignedTransaction only supports one raw transaction.
+    func testGetPreSignedImageHashRejectsMultipleRawTransactionsWhenBroadcasting() throws {
         let tx1 = try makeRawSolanaTransactionBase64(lamports: 7)
         let tx2 = try makeRawSolanaTransactionBase64(lamports: 9)
         let payload = try makeSignSolanaPayload(rawTransactions: [tx1, tx2])
 
         XCTAssertThrowsError(try SolanaHelper.getPreSignedImageHash(keysignPayload: payload))
+    }
+
+    /// signAllTransactions sets skipBroadcast: every transaction gets a hash and
+    /// none is broadcast.
+    func testGetPreSignedImageHashSignsBatchWhenSkippingBroadcast() throws {
+        let tx1 = try makeRawSolanaTransactionBase64(lamports: 7)
+        let tx2 = try makeRawSolanaTransactionBase64(lamports: 9)
+        let payload = try makeSignSolanaPayload(rawTransactions: [tx1, tx2], skipBroadcast: true)
+
+        XCTAssertEqual(try SolanaHelper.getPreSignedImageHash(keysignPayload: payload).count, 2)
     }
 
     /// Regression: the single raw-transaction path is untouched and still
