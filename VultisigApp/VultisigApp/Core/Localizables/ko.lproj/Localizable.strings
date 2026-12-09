@@ -1552,6 +1552,7 @@
 "solanaAddressLookupTableErrorUninitialized" = "주소 조회 테이블 %@이(가) 초기화되지 않았습니다";
 "solanaAddressLookupTableErrorUnsupportedEncoding" = "주소 조회 테이블 %@이(가) 예기치 않은 인코딩으로 반환되었습니다";
 "solanaAddressLookupTableErrorWrongOwner" = "계정 %1$@의 소유자는 %2$@이며, 주소 조회 테이블 프로그램이 아닙니다";
+"solanaBatchSigningNotSupported" = "여러 Solana 트랜잭션에 한 번에 서명하는 기능은 아직 지원되지 않습니다.";
 "solanaStakingActionDelegate" = "스테이킹";
 "solanaStakingActionUnstake" = "언스테이킹";
 "solanaStakingActionWithdraw" = "출금";

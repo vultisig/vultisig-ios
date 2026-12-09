@@ -1552,6 +1552,7 @@
 "solanaAddressLookupTableErrorUninitialized" = "地址查找表 %@ 尚未初始化";
 "solanaAddressLookupTableErrorUnsupportedEncoding" = "地址查找表 %@ 以意外的编码返回";
 "solanaAddressLookupTableErrorWrongOwner" = "账户 %1$@ 的所有者是 %2$@，而非地址查找表程序";
+"solanaBatchSigningNotSupported" = "暂不支持一次性签署多笔 Solana 交易。";
 "solanaStakingActionDelegate" = "质押";
 "solanaStakingActionUnstake" = "取消质押";
 "solanaStakingActionWithdraw" = "提取";

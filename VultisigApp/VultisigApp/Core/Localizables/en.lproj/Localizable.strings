@@ -1552,6 +1552,7 @@
 "solanaAddressLookupTableErrorUninitialized" = "Address lookup table %@ is not initialized";
 "solanaAddressLookupTableErrorUnsupportedEncoding" = "Address lookup table %@ was returned in an unexpected encoding";
 "solanaAddressLookupTableErrorWrongOwner" = "Account %1$@ is owned by %2$@, not the Address Lookup Table program";
+"solanaBatchSigningNotSupported" = "Signing multiple Solana transactions at once isn't supported yet.";
 "solanaStakingActionDelegate" = "Stake";
 "solanaStakingActionUnstake" = "Unstake";
 "solanaStakingActionWithdraw" = "Withdraw";

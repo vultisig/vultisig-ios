@@ -138,9 +138,7 @@ final class SolanaHelperTests: XCTestCase {
         let preImageHashes = try SolanaHelper.getPreSignedImageHash(keysignPayload: payload)
         let signatures = try makeSignatures(preImageHashes: preImageHashes, privateKey: privateKey)
 
-        guard case .regular(let result) = try SolanaHelper.getSignedTransaction(keysignPayload: payload, signatures: signatures) else {
-            return XCTFail("A single transaction must sign as .regular")
-        }
+        let result = try SolanaHelper.getSignedTransaction(keysignPayload: payload, signatures: signatures)
 
         let txData = try XCTUnwrap(
             Data(base64Encoded: result.rawTransaction),
@@ -729,7 +727,7 @@ final class SolanaHelperTests: XCTestCase {
         }
     }
 
-    // MARK: - signAllTransactions batch
+    // MARK: - signAllTransactions batch guard
 
     /// A single-signer raw transaction the test vault pays for, base64-encoded:
     /// the shape the dApp raw-signing path (SignSolana.rawTransactions) consumes.
@@ -741,7 +739,7 @@ final class SolanaHelperTests: XCTestCase {
         ).base64EncodedString()
     }
 
-    private func makeSignSolanaPayload(rawTransactions: [String]) throws -> KeysignPayload {
+    private func makeSignSolanaPayload(rawTransactions: [String], skipBroadcast: Bool = false) throws -> KeysignPayload {
         KeysignPayload(
             coin: makeCoin(privateKey: try makeSignerKey()),
             toAddress: try makeRecipientAddress(),
@@ -767,37 +765,29 @@ final class SolanaHelperTests: XCTestCase {
             tronTransferAssetContractPayload: nil,
             qbtcClaimPayload: nil,
             isQbtcClaim: false,
-            skipBroadcast: false,
+            skipBroadcast: skipBroadcast,
             signData: .signSolana(SignSolana(proto: .with { $0.rawTransactions = rawTransactions }))
         )
     }
 
-    /// A dApp batch (signAllTransactions / signAndSendAllTransactions) signs
-    /// every transaction: one pre-image per transaction, then one signed
-    /// transaction per raw transaction, in the order given.
-    func testSignSolanaBatchSignsEveryTransactionInOrder() throws {
-        let privateKey = try makeSignerKey()
+    /// A batch that would be broadcast is refused before the ceremony:
+    /// getSignedTransaction only supports one raw transaction.
+    func testGetPreSignedImageHashRejectsMultipleRawTransactionsWhenBroadcasting() throws {
         let tx1 = try makeRawSolanaTransactionBase64(lamports: 7)
         let tx2 = try makeRawSolanaTransactionBase64(lamports: 9)
         let payload = try makeSignSolanaPayload(rawTransactions: [tx1, tx2])
 
-        let hashes = try SolanaHelper.getPreSignedImageHash(keysignPayload: payload)
-        XCTAssertEqual(hashes.count, 2)
-        XCTAssertNotEqual(hashes[0], hashes[1])
+        XCTAssertThrowsError(try SolanaHelper.getPreSignedImageHash(keysignPayload: payload))
+    }
 
-        let signatures = try makeSignatures(preImageHashes: hashes, privateKey: privateKey)
-        guard case .solanaBatch(let signed) = try SolanaHelper.getSignedTransaction(keysignPayload: payload, signatures: signatures) else {
-            return XCTFail("A two-transaction payload must sign as .solanaBatch")
-        }
-        XCTAssertEqual(signed.count, 2)
-        for (index, transaction) in signed.enumerated() {
-            let txData = try XCTUnwrap(Data(base64Encoded: transaction.rawTransaction))
-            let signatureBytes = txData.subdata(in: 1..<65)
-            let message = txData.subdata(in: 65..<txData.count)
-            XCTAssertEqual(message.hexString, hashes[index], "transaction \(index) out of order")
-            XCTAssertTrue(privateKey.getPublicKeyEd25519().verify(signature: signatureBytes, message: message))
-            XCTAssertEqual(transaction.transactionHash, Base58.encodeNoCheck(data: signatureBytes))
-        }
+    /// signAllTransactions sets skipBroadcast: every transaction gets a hash and
+    /// none is broadcast.
+    func testGetPreSignedImageHashSignsBatchWhenSkippingBroadcast() throws {
+        let tx1 = try makeRawSolanaTransactionBase64(lamports: 7)
+        let tx2 = try makeRawSolanaTransactionBase64(lamports: 9)
+        let payload = try makeSignSolanaPayload(rawTransactions: [tx1, tx2], skipBroadcast: true)
+
+        XCTAssertEqual(try SolanaHelper.getPreSignedImageHash(keysignPayload: payload).count, 2)
     }
 
     /// Regression: the single raw-transaction path is untouched and still

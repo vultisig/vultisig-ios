@@ -801,8 +801,8 @@ class KeysignViewModel: ObservableObject {
             case .generic(let payload):
                 switch keysignPayload.coin.chain {
                 case .solana:
-                    // Solana never carries approve legs.
-                    return try SolanaHelper.getSignedTransaction(swapPayload: payload, keysignPayload: keysignPayload, signatures: signatures)
+                    let transaction = try SolanaHelper.getSignedTransaction(swapPayload: payload, keysignPayload: keysignPayload, signatures: signatures)
+                    signedTransactions.append(transaction)
                 default:
                     let swaps = OneInchSwaps()
                     let transaction = try swaps.getSignedTransaction(payload: payload, keysignPayload: keysignPayload, signatures: signatures, nonceOffset: nonceOffset)
@@ -950,7 +950,8 @@ class KeysignViewModel: ObservableObject {
             }
 
         case .Solana:
-            return try SolanaHelper.getSignedTransaction(keysignPayload: keysignPayload, signatures: signatures)
+            let transaction = try SolanaHelper.getSignedTransaction(keysignPayload: keysignPayload, signatures: signatures)
+            return .regular(transaction)
 
         case .Sui:
             let transaction = try SuiHelper.getSignedTransaction(keysignPayload: keysignPayload, signatures: signatures)
@@ -1188,35 +1189,6 @@ class KeysignViewModel: ObservableObject {
                 // only the sentinel.
                 self.approveTxid = transactionType.approveTransactionHash
                 self.txid = regularTxHash
-
-            case .solanaBatch(let transactions):
-                // In order, stopping at the first failure. A transaction a
-                // co-signer already sent fails here as a duplicate: it counts
-                // once its own hash is positively on chain. The first
-                // transaction's hash stands for the batch.
-                var accepted: [String] = []
-                do {
-                    for transaction in transactions {
-                        do {
-                            _ = try await SolanaService.shared.sendSolanaTransaction(encodedTransaction: transaction.rawTransaction)
-                        } catch where !Self.isCancellation(error) {
-                            guard await isAlreadyOnChain(transactionType: .regular(transaction)) else { throw error }
-                        }
-                        accepted.append(transaction.transactionHash)
-                    }
-                } catch {
-                    // What already landed stays tracked though the batch failed.
-                    for hash in accepted {
-                        savePendingTransaction(txHash: hash)
-                    }
-                    // A re-sign would give the landed prefix a fresh blockhash
-                    // and run it a second time.
-                    if !accepted.isEmpty, error is RetryableBroadcastError {
-                        throw HelperError.runtimeError(error.localizedDescription)
-                    }
-                    throw error
-                }
-                self.txid = transactionType.transactionHash
             }
         } catch {
             await handleBroadcastError(error: error, transactionType: transactionType)
@@ -1244,8 +1216,7 @@ class KeysignViewModel: ObservableObject {
         }
     }
 
-    private func savePendingTransaction(txHash: String? = nil) {
-        let txid = txHash ?? self.txid
+    private func savePendingTransaction() {
         guard let keysignPayload = keysignPayload,
               !txid.isEmpty,
               txid != "Transaction already broadcasted." else {
@@ -1431,8 +1402,8 @@ class KeysignViewModel: ObservableObject {
     /// keep the closure Sendable-clean.
     private func isAlreadyOnChain(transactionType: SignedTransactionType) async -> Bool {
         guard let chain = keysignPayload?.coin.chain else { return false }
-        let hashes = transactionType.confirmationHashes
-        guard !hashes.isEmpty, !hashes.contains(where: \.isEmpty) else { return false }
+        let hash = transactionType.transactionHash
+        guard !hash.isEmpty else { return false }
 
         // NEAR's lookup is sharded by sender, so the node needs the account id
         // as well as the hash. Captured with the other value-type inputs so the
@@ -1445,41 +1416,36 @@ class KeysignViewModel: ObservableObject {
             let maxAttempts = 3
             let backoff: Duration = .seconds(2)
 
-            // A batch has landed only when every transaction in it has: the
-            // first one alone would hide a later one that never went out.
-            nextHash: for hash in hashes {
-                for attempt in 1...maxAttempts {
-                    do {
-                        let result = try await checker.checkTransactionStatus(
-                            txHash: hash,
-                            senderAccountId: senderAccountId,
-                            chain: chain
-                        )
-                        switch result.status {
-                        case .confirmed, .pending:
-                            continue nextHash
-                        case .failed:
-                            return false
-                        case .notFound:
-                            break
-                        }
-                    } catch {
-                        log.warning("hash-verify lookup failed (attempt \(attempt)/\(maxAttempts)) for \(hash, privacy: .public): \(error.localizedDescription, privacy: .private)")
+            for attempt in 1...maxAttempts {
+                do {
+                    let result = try await checker.checkTransactionStatus(
+                        txHash: hash,
+                        senderAccountId: senderAccountId,
+                        chain: chain
+                    )
+                    switch result.status {
+                    case .confirmed, .pending:
+                        return true
+                    case .failed:
+                        return false
+                    case .notFound:
+                        break
                     }
+                } catch {
+                    log.warning("hash-verify lookup failed (attempt \(attempt)/\(maxAttempts)) for \(hash, privacy: .public): \(error.localizedDescription, privacy: .private)")
+                }
 
-                    if attempt < maxAttempts {
-                        do {
-                            try await Task.sleep(for: backoff)
-                        } catch {
-                            log.warning("hash-verify backoff interrupted: \(error.localizedDescription, privacy: .public)")
-                            return false
-                        }
+                if attempt < maxAttempts {
+                    do {
+                        try await Task.sleep(for: backoff)
+                    } catch {
+                        log.warning("hash-verify backoff interrupted: \(error.localizedDescription, privacy: .public)")
+                        return false
                     }
                 }
-                return false
             }
 
-            return true
+            return false
         }.value
     }
 

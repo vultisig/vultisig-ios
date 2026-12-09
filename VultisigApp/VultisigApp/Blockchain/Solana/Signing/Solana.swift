@@ -339,6 +339,13 @@ enum SolanaHelper {
     static func getPreSignedImageHash(keysignPayload: KeysignPayload) throws -> [String] {
         // Handle SignSolana (raw transactions)
         if let signSolana = keysignPayload.signSolana {
+            // A batch (signAllTransactions, N>1) is signed only, never
+            // broadcast: the dApp sends it. `skipBroadcast` marks that case.
+            // Without it a batch would be broadcast, which getSignedTransaction
+            // does not support, so refuse before the ceremony rather than after.
+            guard signSolana.rawTransactions.count <= 1 || keysignPayload.skipBroadcast else {
+                throw HelperError.runtimeError("solanaBatchSigningNotSupported".localized)
+            }
             var allHashes: [String] = []
             for base64Tx in signSolana.rawTransactions {
                 let hashes = try getPreSignedImageHashForRaw(
@@ -367,21 +374,23 @@ enum SolanaHelper {
     }
 
     static func getSignedTransaction(keysignPayload: KeysignPayload,
-                                     signatures: [String: TssKeysignResponse]) throws -> SignedTransactionType {
-        // Handle SignSolana (raw transactions): one signed transaction per raw
-        // transaction, in the order the dApp sent them.
+                                     signatures: [String: TssKeysignResponse]) throws -> SignedTransactionResult {
+        // Handle SignSolana (raw transactions)
         if let signSolana = keysignPayload.signSolana {
-            let signed = try signSolana.rawTransactions.map {
-                try signRawTransaction(
-                    coinHexPubKey: keysignPayload.coin.hexPublicKey,
-                    base64Transaction: $0,
-                    signatures: signatures
-                )
+            guard signSolana.rawTransactions.count == 1 else {
+                throw HelperError.runtimeError("signSolana with multiple raw transactions is not supported")
             }
-            guard let first = signed.first else {
+            let hexPubKey = keysignPayload.coin.hexPublicKey
+
+            guard let firstTx = signSolana.rawTransactions.first else {
                 throw HelperError.runtimeError("No transactions to sign")
             }
-            return signed.count == 1 ? .regular(first) : .solanaBatch(signed)
+
+            return try signRawTransaction(
+                coinHexPubKey: hexPubKey,
+                base64Transaction: firstTx,
+                signatures: signatures
+            )
         }
 
         // Regular transaction flow
@@ -401,7 +410,7 @@ enum SolanaHelper {
             signatures: signatures
         )
 
-        return .regular(result)
+        return result
     }
 
     static func getSignedTransaction(coinHexPubKey: String, inputData: Data, signatures: [String: TssKeysignResponse]) throws -> SignedTransactionResult {
@@ -465,11 +474,11 @@ enum SolanaHelper {
         swapPayload: GenericSwapPayload,
         keysignPayload: KeysignPayload,
         signatures: [String: TssKeysignResponse]
-    ) throws -> SignedTransactionType {
+    ) throws -> SignedTransactionResult {
         if keysignPayload.signSolana != nil {
             return try getSignedTransaction(keysignPayload: keysignPayload, signatures: signatures)
         }
-        return .regular(try SolanaSwaps().getSignedTransaction(swapPayload: swapPayload, keysignPayload: keysignPayload, signatures: signatures))
+        return try SolanaSwaps().getSignedTransaction(swapPayload: swapPayload, keysignPayload: keysignPayload, signatures: signatures)
     }
 
     // MARK: - Raw Transaction Signing

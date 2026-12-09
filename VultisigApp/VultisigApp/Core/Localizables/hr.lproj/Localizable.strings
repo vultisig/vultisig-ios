@@ -1552,6 +1552,7 @@
 "solanaAddressLookupTableErrorUninitialized" = "Address lookup table %@ nije inicijalizirana";
 "solanaAddressLookupTableErrorUnsupportedEncoding" = "Address lookup table %@ vraćena je u neočekivanom kodiranju";
 "solanaAddressLookupTableErrorWrongOwner" = "Račun %1$@ u vlasništvu je %2$@, a ne programa Address Lookup Table";
+"solanaBatchSigningNotSupported" = "Potpisivanje više Solana transakcija odjednom još nije podržano.";
 "solanaStakingActionDelegate" = "Ulog";
 "solanaStakingActionUnstake" = "Skidanje stake-a";
 "solanaStakingActionWithdraw" = "Povuci";

@@ -210,8 +210,6 @@ final class SigningGoldenTests: XCTestCase {
                 resetApproveRawTransaction: reset?.rawTransaction,
                 resetApproveTransactionHash: reset?.transactionHash
             )
-        case .solanaBatch(let transactions):
-            throw SigningGoldenHarnessError.unpinnedSolanaBatch(transactions.count)
         }
     }
 
@@ -223,14 +221,11 @@ final class SigningGoldenTests: XCTestCase {
         case .regularWithApprove(let approves, let transaction):
             let legs = approves.map { "approve|\($0.rawTransaction)|\($0.transactionHash)" }
             return (legs + ["tx|\(transaction.rawTransaction)|\(transaction.transactionHash)"]).joined(separator: "|")
-        case .solanaBatch(let transactions):
-            return transactions.map { "tx|\($0.rawTransaction)|\($0.transactionHash)" }.joined(separator: "|")
         }
     }
 
     private enum SigningGoldenHarnessError: Error {
         case unexpectedApproveLegCount(Int)
-        case unpinnedSolanaBatch(Int)
     }
 
     private func makeVault() -> Vault {
