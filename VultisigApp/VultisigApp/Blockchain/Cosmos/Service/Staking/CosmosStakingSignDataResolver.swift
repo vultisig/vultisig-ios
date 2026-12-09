@@ -144,8 +144,8 @@ enum CosmosStakingSignDataResolver {
         // verify screen via `CosmosStakingConfig` so the SIGNED fee here and
         // the DISPLAYED fee there can never drift.
         let msgCount = max(msgsAny.count, 1)
-        let gasLimit = try CosmosStakingConfig.scaledGasLimit(for: chain, msgCount: msgCount)
-        let feeAmount = try CosmosStakingConfig.scaledFeeAmount(for: chain, msgCount: msgCount)
+        let gasLimit = try CosmosStakingConfig.scaledGasLimit(for: chain, msgCount: msgCount, opType: payload.opType)
+        let feeAmount = try CosmosStakingConfig.scaledFeeAmount(for: chain, msgCount: msgCount, opType: payload.opType)
 
         let bodyBytes = CosmosStakingHelper.buildTxBodyMulti(msgsAny: msgsAny, memo: "")
         let authInfoBytes = CosmosStakingHelper.buildAuthInfo(

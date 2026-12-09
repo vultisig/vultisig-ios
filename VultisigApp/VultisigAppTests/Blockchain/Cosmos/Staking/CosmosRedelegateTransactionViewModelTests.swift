@@ -50,6 +50,15 @@ final class CosmosRedelegateTransactionViewModelTests: XCTestCase {
         XCTAssertEqual(vm.feeDecimal, Decimal(string: "0.000008"))
     }
 
+    func testTerraFeeDecimalUsesRedelegateFee() {
+        let meta = CoinMeta(
+            chain: .terra, ticker: "LUNA", logo: "luna", decimals: 6,
+            priceProviderId: "", contractAddress: "", isNativeToken: true
+        )
+        let coin = Coin(asset: meta, address: "terra1delegator", hexPublicKey: "02" + String(repeating: "00", count: 32))
+        XCTAssertEqual(Self.makeVM(coin: coin).feeDecimal, Decimal(string: "0.02"))
+    }
+
     func testInsufficientWhenSpendableBelowFee() {
         let coin = Self.makeQbtcCoin(balance: Decimal(string: "0.0000018")!)
         let vm = Self.makeVM(coin: coin)

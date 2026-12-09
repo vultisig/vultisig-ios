@@ -364,7 +364,8 @@ struct FunctionTransactionScreen: View {
                 do {
                     let scaledGas = try CosmosStakingConfig.scaledFeeAmountBigInt(
                         for: transactionBuilder.coin.chain,
-                        msgCount: stakingPayload.msgCount
+                        msgCount: stakingPayload.msgCount,
+                        opType: stakingPayload.opType
                     )
                     // Both figures: `displayFee` reads `gas` on Cosmos, every
                     // fiat fee string reads `fee`, and for a Cosmos SignDoc the
