@@ -285,6 +285,6 @@ final class RemoveKujiraMigrationTests: XCTestCase {
         XCTAssertEqual(RemoveKujiraMigration().version, 6)
         XCTAssertFalse(vault.coins.contains { $0.chain == .kujira })
         XCTAssertEqual(RemoveKujiraMigration(chain: .blast, version: 7).version, 7)
-        XCTAssertEqual(keychain.lastMigratedVersion, 7)
+        XCTAssertEqual(keychain.lastMigratedVersion, SuiSendDecimalsMigration().version)
     }
 }

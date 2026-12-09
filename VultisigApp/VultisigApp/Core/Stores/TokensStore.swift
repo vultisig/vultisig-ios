@@ -2582,7 +2582,7 @@ class TokensStore {
             chain: .sui,
             ticker: "SEND",
             logo: "https://coin-images.coingecko.com/coins/images/50989/large/SEND.png",
-            decimals: 9,
+            decimals: 6,
             priceProviderId: "suilend",
             contractAddress: "0xb45fcfcc2cc07ce0702cc2d229621e046c906ef14d9b25e8e4d25f6e8763fef7::send::SEND",
             isNativeToken: false
