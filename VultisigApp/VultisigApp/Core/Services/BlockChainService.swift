@@ -827,15 +827,24 @@ private extension BlockChainService {
                        contractAddress: "",
                        amount: BigInt(1),
                        gasBudget: SuiConstants.fallbackGasBudget
-                   ),
-                   let probed = try? await suiAddressBalanceSpecific(
-                       coin: coin,
-                       ownedCoins: ownedCoins,
-                       referenceGasPrice: referenceGasPrice,
-                       amount: BigInt(1),
-                       toAddress: toAddress ?? coin.address
                    ) {
-                    return probed
+                    do {
+                        return try await suiAddressBalanceSpecific(
+                            coin: coin,
+                            ownedCoins: ownedCoins,
+                            referenceGasPrice: referenceGasPrice,
+                            amount: BigInt(1),
+                            toAddress: toAddress ?? coin.address
+                        )
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch is SuiSpendableCoinError {
+                        // Fall through to the default gas budget when no address-balance path covers the probe.
+                    } catch {
+                        logger.warning(
+                            "Sui address-balance fee probe failed, using default gas budget: \(error.localizedDescription, privacy: .private)"
+                        )
+                    }
                 }
                 gasBudget = SuiConstants.fallbackGasBudget
             }
@@ -1323,12 +1332,18 @@ private extension BlockChainService {
             let cappedDraft = min(defaultBudget, headroom)
             effectiveAmount = min(amount, max(BigInt.zero, totalNative - cappedDraft))
         } else if coin.isNativeToken {
-            let totalHeadroom = max(BigInt.zero, totalNative - amount)
             let addrHeadroom = max(BigInt.zero, context.suiAddressBalance - max(BigInt.zero, amount - ownedNativeSum))
             let usableSingleCoinGas = nativeOwned
-                .map { SuiCoinType.balance(of: $0) }
-                .filter { $0 <= totalHeadroom }
-                .max() ?? .zero
+                .sorted { SuiCoinType.balance(of: $0) > SuiCoinType.balance(of: $1) }
+                .first { candidate in
+                    let gasId = candidate["objectID"] ?? .empty
+                    let remaining = nativeOwned.filter { ($0["objectID"] ?? .empty) != gasId }
+                    let remainingCovered = SuiAddressBalanceTransfer.total(
+                        SuiCoinType.selectInputCoins(remaining, covering: amount)
+                    )
+                    return remainingCovered + context.suiAddressBalance >= amount
+                }
+                .map { SuiCoinType.balance(of: $0) } ?? .zero
             headroom = max(addrHeadroom, usableSingleCoinGas)
             effectiveAmount = amount
         } else {
