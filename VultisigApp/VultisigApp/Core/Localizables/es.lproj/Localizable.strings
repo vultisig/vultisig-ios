@@ -96,6 +96,7 @@
 "available" = "Disponible";
 "availableLPUnits" = "Unidades LP Disponibles";
 "availableNodes" = "Nodos Disponibles";
+"back" = "Atrás";
 "backup" = "Respaldar";
 "backupBannerSubtitle" = "Solicita la custodia total de la bóveda";
 "backupBannerTitle" = "Respalda tu Bóveda";
@@ -539,6 +540,8 @@
 "fastModeTitle" = "FAST";
 "fastSetUp" = "Configuración rápida";
 "fastSign" = "Firma rápida";
+"fastVaultAlreadyExistsDescription" = "Ya existe una Fast Vault para esta frase semilla en el servidor. Vuelve atrás y recupera la bóveda existente, o elige Secure Vault para una nueva configuración MPC.";
+"fastVaultAlreadyExistsTitle" = "La Fast Vault ya existe";
 "fastVaultRegistrationFailed" = "Error al registrar con Vultiserver. Por favor, inténtalo de nuevo.";
 "fastVaultSecureTextDescription" = "Solo se necesita 1 dispositivo\nGuarda fondos pequeños para acciones rápidas\nVultiserver cofirma al instante";
 "fee" = "Comisión";

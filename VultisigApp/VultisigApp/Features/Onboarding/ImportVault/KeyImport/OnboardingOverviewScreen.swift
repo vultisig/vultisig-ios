@@ -102,7 +102,9 @@ struct OnboardingOverviewScreen: View {
                 onBackToEmailSetup: {
                     router.navigate(to: OnboardingRoute.vaultSetup(
                         tssType: tssType,
-                        keyImportInput: keyImportInput
+                        keyImportInput: keyImportInput,
+                        // The share the server holds is the just-deleted vault's, to be replaced.
+                        skipsServerVaultCheck: true
                     ))
                 }
             )

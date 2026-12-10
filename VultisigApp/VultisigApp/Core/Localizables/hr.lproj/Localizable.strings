@@ -96,6 +96,7 @@
 "available" = "Dostupno";
 "availableLPUnits" = "Dostupne LP Jedinice";
 "availableNodes" = "Dostupni Čvorovi";
+"back" = "Natrag";
 "backup" = "Sigurnosna kopija";
 "backupBannerSubtitle" = "Zatraži potpuno skrbništvo nad trezorom";
 "backupBannerTitle" = "Napravite sigurnosnu kopiju svog trezora";
@@ -539,6 +540,8 @@
 "fastModeTitle" = "FAST";
 "fastSetUp" = "Brza postavka";
 "fastSign" = "Brzo potpisivanje";
+"fastVaultAlreadyExistsDescription" = "Fast Vault za ovu početnu frazu već postoji na poslužitelju. Vratite se i obnovite postojeći trezor ili odaberite Secure Vault za novo MPC postavljanje.";
+"fastVaultAlreadyExistsTitle" = "Fast Vault već postoji";
 "fastVaultRegistrationFailed" = "Registracija na Vultiserver nije uspjela. Molimo pokušajte ponovno.";
 "fastVaultSecureTextDescription" = "Potreban je samo 1 uređaj\nPohranite manja sredstva za brze radnje\nVultiserver trenutačno supotpisuje";
 "fee" = "Naknada";

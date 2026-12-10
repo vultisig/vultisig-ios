@@ -96,6 +96,7 @@
 "available" = "사용 가능";
 "availableLPUnits" = "사용 가능한 LP 단위";
 "availableNodes" = "사용 가능한 노드";
+"back" = "뒤로";
 "backup" = "백업";
 "backupBannerSubtitle" = "볼트 전체 보관 권한 요청";
 "backupBannerTitle" = "볼트를 백업하세요";
@@ -539,6 +540,8 @@
 "fastModeTitle" = "FAST";
 "fastSetUp" = "빠른 설정";
 "fastSign" = "빠른 서명";
+"fastVaultAlreadyExistsDescription" = "이 시드 구문의 Fast Vault가 이미 서버에 있습니다. 뒤로 돌아가 기존 볼트를 복구하거나, 새 MPC 설정을 하려면 Secure Vault를 선택하세요.";
+"fastVaultAlreadyExistsTitle" = "Fast Vault가 이미 존재합니다";
 "fastVaultRegistrationFailed" = "Vultiserver 등록에 실패했습니다. 다시 시도해 주세요.";
 "fastVaultSecureTextDescription" = "기기 1개만 필요\n빠른 작업을 위한 소액 자금 저장\nVultiserver가 즉시 공동 서명";
 "fee" = "수수료";

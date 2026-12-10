@@ -96,6 +96,7 @@
 "available" = "Disponível";
 "availableLPUnits" = "Unidades LP Disponíveis";
 "availableNodes" = "Nós Disponíveis";
+"back" = "Voltar";
 "backup" = "Backup";
 "backupBannerSubtitle" = "Solicite a custódia total do cofre";
 "backupBannerTitle" = "Faça Backup do Seu Cofre";
@@ -539,6 +540,8 @@
 "fastModeTitle" = "FAST";
 "fastSetUp" = "Configuração rápida";
 "fastSign" = "Assinatura rápida";
+"fastVaultAlreadyExistsDescription" = "Já existe uma Fast Vault para esta frase-semente no servidor. Volte e recupere o cofre existente ou escolha Secure Vault para uma nova configuração MPC.";
+"fastVaultAlreadyExistsTitle" = "A Fast Vault já existe";
 "fastVaultRegistrationFailed" = "Falha ao registrar no Vultiserver. Tente novamente.";
 "fastVaultSecureTextDescription" = "Apenas 1 dispositivo necessário\nArmazene pequenos fundos para ações rápidas\nVultiserver coassina instantaneamente";
 "fee" = "Taxa";

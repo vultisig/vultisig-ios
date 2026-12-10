@@ -23,15 +23,25 @@ struct VaultSetupScreen: View {
     @State private var navigatingForward = true
     @State private var showReferralSheet = false
     @State private var showPasswordTooltip = false
+    @State private var showVaultAlreadyExists = false
+    @State private var serverVaultCheck: Task<Void, Never>?
     @FocusState private var focusedField: FocusedField?
     @Environment(\.router) var router
     @Environment(\.modelContext) var modelContext
 
-    init(tssType: TssType, keyImportInput: KeyImportInput?, setupType: KeyImportSetupType? = nil) {
+    init(
+        tssType: TssType,
+        keyImportInput: KeyImportInput?,
+        setupType: KeyImportSetupType? = nil,
+        skipsServerVaultCheck: Bool = false
+    ) {
         self.tssType = tssType
         self.keyImportInput = keyImportInput
         self.setupType = setupType ?? .fast
-        _viewModel = StateObject(wrappedValue: VaultSetupViewModel(setupType: setupType ?? .fast))
+        _viewModel = StateObject(wrappedValue: VaultSetupViewModel(
+            setupType: setupType ?? .fast,
+            skipsServerVaultCheck: skipsServerVaultCheck
+        ))
     }
 
     private var stepIcons: [ImageResource] {
@@ -93,7 +103,8 @@ struct VaultSetupScreen: View {
                 PrimaryButton(
                     title: isLastStep && isCurrentStepValid
                         ? "createVault".localized
-                        : "next".localized
+                        : "next".localized,
+                    isLoading: serverVaultCheck != nil
                 ) {
                     onContinue()
                 }
@@ -130,6 +141,20 @@ struct VaultSetupScreen: View {
             )
             .sheetStyle()
             .applySheetSize()
+        }
+        .bottomSheet(isPresented: $showVaultAlreadyExists, dismissable: false) {
+            FastVaultAlreadyExistsSheet {
+                showVaultAlreadyExists = false
+            }
+        }
+        // On dismissal rather than in the button, so the macOS close button goes back too.
+        .onChange(of: showVaultAlreadyExists) { _, isPresented in
+            if !isPresented {
+                navigateBackToDevicesSelection()
+            }
+        }
+        .onDisappear {
+            cancelServerVaultCheck()
         }
         .onLoad {
             viewModel.onLoad()
@@ -381,6 +406,7 @@ struct VaultSetupScreen: View {
     private func navigateToStep(_ target: Int) {
         guard canNavigateToStep(target) else { return }
 
+        cancelServerVaultCheck()
         focusedField = nil
         navigatingForward = target > currentStep
 
@@ -391,19 +417,20 @@ struct VaultSetupScreen: View {
     }
 
     private func onContinue() {
-        guard isCurrentStepValid else { return }
+        guard isCurrentStepValid, serverVaultCheck == nil else { return }
 
         if isLastStep {
-            let selectedTab: SetupVaultState = setupType == .fast ? .fast : .secure
-            router.navigate(to: KeygenRoute.peerDiscovery(
-                tssType: tssType,
-                vault: viewModel.getVault(keyImportInput: keyImportInput),
-                selectedTab: selectedTab,
-                fastSignConfig: viewModel.showFastSignFields ? viewModel.fastConfig : nil,
-                keyImportInput: keyImportInput,
-                setupType: setupType,
-                singleKeygenType: nil
-            ))
+            serverVaultCheck = Task {
+                let exists = await viewModel.hasServerVault(keyImportInput: keyImportInput)
+                guard !Task.isCancelled else { return }
+                serverVaultCheck = nil
+                if exists {
+                    focusedField = nil
+                    showVaultAlreadyExists = true
+                } else {
+                    startKeygen()
+                }
+            }
         } else {
             focusedField = nil
             navigatingForward = true
@@ -412,6 +439,34 @@ struct VaultSetupScreen: View {
                 currentStep += 1
             }
             focusNextStepField()
+        }
+    }
+
+    private func cancelServerVaultCheck() {
+        serverVaultCheck?.cancel()
+        serverVaultCheck = nil
+    }
+
+    private func startKeygen() {
+        let selectedTab: SetupVaultState = setupType == .fast ? .fast : .secure
+        router.navigate(to: KeygenRoute.peerDiscovery(
+            tssType: tssType,
+            vault: viewModel.getVault(keyImportInput: keyImportInput),
+            selectedTab: selectedTab,
+            fastSignConfig: viewModel.showFastSignFields ? viewModel.fastConfig : nil,
+            keyImportInput: keyImportInput,
+            setupType: setupType,
+            singleKeygenType: nil
+        ))
+    }
+
+    private func navigateBackToDevicesSelection() {
+        router.navigateBack { route in
+            if let onboardingRoute = route as? OnboardingRoute,
+               case .devicesSelection = onboardingRoute {
+                return true
+            }
+            return false
         }
     }
 
