@@ -1054,7 +1054,13 @@ private extension BlockChainService {
                     gasLimit: dynamicGasLimit ?? TerraClassicTax.staticGasLimit
                 )
             case .dydx:
-                gas = 2500000000000000
+                // Priced here because the signer signs `gas` verbatim. Never
+                // below the static fee, even for a narrower limit.
+                gas = CosmosGasPricedFee.scaled(
+                    base: DydxHelperStruct.DydxGasLimit,
+                    fromGasLimit: DydxHelperStruct.staticGasLimit,
+                    toGasLimit: max(dynamicGasLimit ?? 0, DydxHelperStruct.staticGasLimit)
+                )
             case .noble:
                 gas = 20000
             default:

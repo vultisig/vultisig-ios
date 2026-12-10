@@ -16,8 +16,8 @@
 //  Terra Classic pins the base to the effective (relayed dynamic, else static)
 //  gas limit up front in `TerraClassicTax.baseGas` (called by BlockChainService),
 //  so `chainSpecific.gas` is the final fee: the signer echoes it verbatim and the
-//  Verify/keysign screens display it directly. dYdX still re-derives its amount
-//  in its signer via `CosmosGasPricedFee.scaled`. Both use `ceil(base ×
+//  Verify/keysign screens display it directly. dYdX does the same, scaling only
+//  above its static limit. Both use `ceil(base ×
 //  effectiveGasLimit / staticGasLimit)`; at the static limit it returns the base
 //  verbatim (non-simulated path byte-identical), and it is a pure function of the
 //  relayed limit + static constants, so co-signers stay byte-parity consistent.
@@ -274,19 +274,21 @@ final class CosmosGasPricedFeeScalingTests: XCTestCase {
         )
     }
 
-    func testDydxSimulatedLimitScalesSignedFeeAmount() throws {
-        // dYdX's flat fee (2.5e15 adydx) == 200k × 12.5e9 min gas price, so it has
-        // zero gas-portion headroom: a relayed limit above 200k must scale the
-        // amount, or the signed fee undershoots dYdX's ante check.
+    private func assertDydxSignsRelayedFee(gas: UInt64, gasLimit: UInt64) throws {
         let (coin, address) = try dydxCoinAndAddress()
-        let staticGas = DydxHelperStruct.DydxGasLimit // 2_500_000_000_000_000
-        let inputData = try DydxHelperStruct.getPreSignedInputData(keysignPayload: dydxPayload(coin: coin, toAddress: address, gas: staticGas, gasLimit: 260_000))
+        let inputData = try DydxHelperStruct.getPreSignedInputData(keysignPayload: dydxPayload(coin: coin, toAddress: address, gas: gas, gasLimit: gasLimit))
         let fee = try CosmosSigningInput(serializedBytes: inputData).fee
 
-        XCTAssertEqual(fee.gas, 260_000)
-        XCTAssertEqual(UInt64(fee.amounts.first?.amount ?? "0"), 3_250_000_000_000_000,
-                       "fee amount must scale to 200k→260k (× 1.3)")
-        XCTAssertLessThan(staticGas, 3_250_000_000_000_000, "the old static amount was short (the bug)")
+        XCTAssertEqual(fee.gas, gasLimit)
+        XCTAssertEqual(UInt64(fee.amounts.first?.amount ?? "0"), gas, "fee amount must be `gas` verbatim")
+    }
+
+    func testDydxSignsGasVerbatimBelowStaticLimit() throws {
+        try assertDydxSignsRelayedFee(gas: 2_500_000_000_000_000, gasLimit: 91_000)
+    }
+
+    func testDydxSignsGasVerbatimAboveStaticLimit() throws {
+        try assertDydxSignsRelayedFee(gas: 3_250_000_000_000_000, gasLimit: 260_000)
     }
 
     func testDydxNoRelayedLimitIsByteIdentical() throws {
