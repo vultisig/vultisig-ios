@@ -1610,6 +1610,7 @@
 "success" = "Success";
 "successful" = "Successful";
 "successfully" = "successfully";
+"suiGasEstimateUnsettledError" = "The network fee estimate kept changing. Wait a moment and try again.";
 "suiMergeInto" = "Merge into";
 "suiMutable" = "Mutable";
 "suiObjectsTo" = "Objects to";

@@ -142,6 +142,13 @@ struct SignSuiDisplayView: View {
                 } ?? ""
                 commandTitle("[\(index)] \(kind.rawValue)\(mutabilitySuffix)")
                 detailMono(objectId)
+            case let .fundsWithdrawal(amount, coinType, source):
+                let isNativeSui = SuiCoinType.isNative(coinType)
+                commandTitle("[\(index)] FundsWithdrawal · \(Self.sourceLabel(for: source))")
+                detailMono(isNativeSui ? Self.formatSuiAmount(amount) : "\(amount) \(coinType)")
+                if case let .senderAllowance(funder, allowance) = source {
+                    detailMono("funder: \(funder)\nallowance: \(allowance)")
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -240,6 +247,17 @@ struct SignSuiDisplayView: View {
 // MARK: - Rendering helpers
 
 private extension SignSuiDisplayView {
+
+    static func sourceLabel(for source: SuiPtbInput.FundsWithdrawalSource) -> String {
+        switch source {
+        case .sender:
+            return "Sender"
+        case .sponsor:
+            return "Sponsor"
+        case .senderAllowance:
+            return "SenderAllowance"
+        }
+    }
 
     /// Renders a PTB argument reference, mirroring the Windows `renderArgument`.
     static func renderArgument(_ argument: SuiArgument) -> String {

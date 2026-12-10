@@ -212,7 +212,7 @@ class SendCryptoVerifyViewModel: ObservableObject {
             isCalculatingFee = false
             isLoading = false
         } catch {
-            Log.send.viewModel.error("Error calculating fee: \(error.localizedDescription, privacy: .public)")
+            Log.send.viewModel.error("Error calculating fee: \(error.localizedDescription, privacy: .private)")
             errorMessage = error.localizedDescription
             showAlert = true
             // The amount and fee on screen were never resolved against the

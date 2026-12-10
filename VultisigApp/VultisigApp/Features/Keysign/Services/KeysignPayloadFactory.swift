@@ -27,6 +27,7 @@ struct KeysignPayloadFactory {
     private let utxo = BlockchairService.shared
     private let thor = ThorchainService.shared
     private let sol = SolanaService.shared
+    private let sui = SuiService.shared
 
     func buildTransfer(
         coin: Coin,
@@ -44,6 +45,7 @@ struct KeysignPayloadFactory {
         // Mutable so Cardano can replace the placeholder `byteFee` with the real
         // size-based fee once UTXOs are selected (see below).
         var resolvedChainSpecific = chainSpecific
+        var signData: SignData?
 
         switch chainSpecific {
         case .UTXO, .Cardano:
@@ -98,6 +100,23 @@ struct KeysignPayloadFactory {
                 utxos = try await selectUTXOs(keysignPayload: payload)
             }
 
+        case .Sui(let referenceGasPrice, let coins, let gasBudget)
+            where swapPayload == nil && approvePayload == nil && amount > .zero
+            && !SuiCoinType.coversSpendable(
+                coins,
+                isNativeToken: coin.isNativeToken,
+                contractAddress: coin.contractAddress,
+                amount: amount,
+                gasBudget: gasBudget
+            ):
+            signData = .signSui(try await suiAddressBalanceTransfer(
+                coin: coin,
+                toAddress: toAddress,
+                amount: amount,
+                referenceGasPrice: referenceGasPrice,
+                gasBudget: gasBudget
+            ))
+
         default:
             // Non-UTXO chains don't need UTXO selection
             break
@@ -122,8 +141,50 @@ struct KeysignPayloadFactory {
             qbtcClaimPayload: nil,
             isQbtcClaim: false,
             skipBroadcast: false,
-            signData: nil
+            signData: signData
         )
+    }
+
+    /// The address-balance (SIP-58) transaction for a Sui send whose coin
+    /// objects cannot fund it, signed at the budget and gas price
+    /// `fetchSpecific` priced. Re-reads the balances and fails closed if they
+    /// no longer cover the send.
+    private func suiAddressBalanceTransfer(
+        coin: Coin,
+        toAddress: String,
+        amount: BigInt,
+        referenceGasPrice: BigInt,
+        gasBudget: BigInt
+    ) async throws -> SignSui {
+        let coinType = SuiCoinType.expectedType(isNativeToken: coin.isNativeToken, contractAddress: coin.contractAddress)
+        async let ownedCoins = sui.getAllCoins(coin: coin)
+        async let context = sui.getAddressBalanceSendContext(address: coin.address, coinType: coinType)
+        let resolvedContext = try await context
+        let plan = try SuiAddressBalanceTransfer.plan(
+            ownedCoins: try await ownedCoins,
+            isNativeToken: coin.isNativeToken,
+            contractAddress: coin.contractAddress,
+            amount: amount,
+            gasBudget: gasBudget,
+            context: resolvedContext
+        )
+        let transaction = try SuiAddressBalanceTransfer.transactionData(
+            plan: plan,
+            sender: coin.address,
+            recipient: toAddress,
+            amount: amount,
+            referenceGasPrice: referenceGasPrice,
+            gasBudget: gasBudget,
+            context: resolvedContext,
+            nonce: .random(in: .min ... .max)
+        )
+        let unsignedTxMsg = transaction.base64EncodedString()
+        let (computationCost, storageCost) = try await sui.dryRunTransaction(transactionBytes: unsignedTxMsg)
+        let requiredBudget = SuiConstants.gasBudget(computationCost: computationCost, storageCost: storageCost)
+        guard requiredBudget <= gasBudget else {
+            throw HelperError.runtimeError("maxSendPlanChangedError".localized)
+        }
+        return SignSui(unsignedTxMsg: unsignedTxMsg)
     }
 
     /// Build a transient payload carrying the selected Cardano UTXOs, used only

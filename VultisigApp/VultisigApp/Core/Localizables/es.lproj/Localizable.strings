@@ -1610,6 +1610,7 @@
 "success" = "Éxito";
 "successful" = "Exitosa";
 "successfully" = "exitosamente";
+"suiGasEstimateUnsettledError" = "La estimación de la comisión de red no dejaba de cambiar. Espera un momento y vuelve a intentarlo.";
 "suiMergeInto" = "Fusionar en";
 "suiMutable" = "Mutable";
 "suiObjectsTo" = "Objetos a";

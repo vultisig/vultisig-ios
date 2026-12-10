@@ -808,10 +808,7 @@ private extension BlockChainService {
                     // Simulate transaction to get accurate gas estimate
                     let (computationCost, storageCost) = try await sui.dryRunTransaction(transactionBytes: txSerialized)
 
-                    // Calculate safe gas budget: (computation + storage) * 1.15 safety margin,
-                    // and ensure the network minimum of 2000.
-                    let totalCost = computationCost + storageCost
-                    gasBudget = max((totalCost * 115) / 100, BigInt(2000))
+                    gasBudget = SuiConstants.gasBudget(computationCost: computationCost, storageCost: storageCost)
                 } catch {
                     logger.warning(
                         // Private: `SuiService.Errors.dryRunFailed` wraps the
@@ -820,24 +817,59 @@ private extension BlockChainService {
                         // API key there.
                         "Sui dry run failed, using default gas budget: \(error.localizedDescription, privacy: .private)"
                     )
-                    // Fall back to default + 15% safety margin
-                    gasBudget = (defaultBudget * 115) / 100
+                    gasBudget = SuiConstants.fallbackGasBudget
                 }
             } else {
-                // No amount specified, use default with safety margin
-                gasBudget = (defaultBudget * 115) / 100
+                if coin.isNativeToken,
+                   !SuiCoinType.coversSpendable(
+                       ownedCoins,
+                       isNativeToken: true,
+                       contractAddress: "",
+                       amount: BigInt(1),
+                       gasBudget: SuiConstants.fallbackGasBudget
+                   ) {
+                    do {
+                        return try await suiAddressBalanceSpecific(
+                            coin: coin,
+                            ownedCoins: ownedCoins,
+                            referenceGasPrice: referenceGasPrice,
+                            amount: BigInt(1),
+                            toAddress: toAddress ?? coin.address
+                        )
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch is SuiSpendableCoinError {
+                        // Fall through to the default gas budget when no address-balance path covers the probe.
+                    } catch {
+                        logger.warning(
+                            "Sui address-balance fee probe failed, using default gas budget: \(error.localizedDescription, privacy: .private)"
+                        )
+                    }
+                }
+                gasBudget = SuiConstants.fallbackGasBudget
             }
 
             let selectionBudget = SuiConstants.payloadSelectionGasBudget(for: gasBudget)
             let selectedCoins = selectCoins(gasBudget: selectionBudget)
             if sendAmount > .zero {
-                try SuiCoinType.validateSpendablePayloadCoins(
-                    selectedCoins,
-                    isNativeToken: coin.isNativeToken,
-                    contractAddress: coin.contractAddress,
-                    amount: sendAmount,
-                    gasBudget: gasBudget
-                )
+                do {
+                    try SuiCoinType.validateSpendablePayloadCoins(
+                        selectedCoins,
+                        isNativeToken: coin.isNativeToken,
+                        contractAddress: coin.contractAddress,
+                        amount: sendAmount,
+                        gasBudget: gasBudget
+                    )
+                } catch is SuiSpendableCoinError {
+                    return try await suiAddressBalanceSpecific(
+                        coin: coin,
+                        ownedCoins: ownedCoins,
+                        referenceGasPrice: referenceGasPrice,
+                        amount: sendAmount,
+                        toAddress: toAddress ?? coin.address,
+                        sendMaxAmount: sendMaxAmount
+                    )
+                }
             }
             return .Sui(
                 referenceGasPrice: referenceGasPrice,
@@ -1265,5 +1297,106 @@ private extension BlockChainService {
             return nil
         }
 
+    }
+
+    /// A Sui send its owned coin objects cannot fund, priced as an
+    /// address-balance (SIP-58) transaction. Carries no coin objects:
+    /// `KeysignPayloadFactory` builds the signed bytes from this budget. Throws
+    /// the coin-object shortfall when the combined funds still fall short.
+    func suiAddressBalanceSpecific(
+        coin: Coin,
+        ownedCoins: [[String: String]],
+        referenceGasPrice: BigInt,
+        amount: BigInt,
+        toAddress: String,
+        sendMaxAmount: Bool = false
+    ) async throws -> BlockChainSpecific {
+        let coinType = SuiCoinType.expectedType(isNativeToken: coin.isNativeToken, contractAddress: coin.contractAddress)
+        let context = try await sui.getAddressBalanceSendContext(address: coin.address, coinType: coinType)
+
+        func plan(sendAmount: BigInt, gasBudget: BigInt) throws -> SuiAddressBalancePlan {
+            try SuiAddressBalanceTransfer.plan(
+                ownedCoins: ownedCoins,
+                isNativeToken: coin.isNativeToken,
+                contractAddress: coin.contractAddress,
+                amount: sendAmount,
+                gasBudget: gasBudget,
+                context: context
+            )
+        }
+
+        let minGasBudget = SuiConstants.minimumGasBudget
+        let defaultBudget = SuiConstants.defaultGasBudget
+        let nativeOwned = ownedCoins.filter { SuiCoinType.isNative($0["coinType"] ?? .empty) }
+        let maxSingleCoinGas = nativeOwned.map { SuiCoinType.balance(of: $0) }.max() ?? .zero
+        let ownedNativeSum = SuiAddressBalanceTransfer.total(
+            SuiCoinType.selectInputCoins(nativeOwned, covering: amount + defaultBudget)
+        )
+        let totalNative = ownedNativeSum + context.suiAddressBalance
+        let headroom: BigInt
+        let effectiveAmount: BigInt
+        if coin.isNativeToken && sendMaxAmount {
+            headroom = min(max(context.suiAddressBalance, maxSingleCoinGas), max(BigInt.zero, totalNative - 1))
+            let cappedDraft = min(defaultBudget, headroom)
+            effectiveAmount = min(amount, max(BigInt.zero, totalNative - cappedDraft))
+        } else if coin.isNativeToken {
+            let totalHeadroom = max(BigInt.zero, totalNative - amount)
+            let addrHeadroom = max(BigInt.zero, context.suiAddressBalance - max(BigInt.zero, amount - ownedNativeSum))
+            let usableSingleCoinGas = min(maxSingleCoinGas, totalHeadroom)
+            headroom = max(addrHeadroom, usableSingleCoinGas)
+            effectiveAmount = amount
+        } else {
+            headroom = max(context.suiAddressBalance, maxSingleCoinGas)
+            effectiveAmount = amount
+        }
+        let draftBudget = min(defaultBudget, headroom)
+        guard draftBudget >= minGasBudget, effectiveAmount > .zero else {
+            throw coin.isNativeToken
+                ? SuiSpendableCoinError.nativeSelectionCannotCoverAmountAndGas
+                : SuiSpendableCoinError.tokenSelectionCannotCoverGas
+        }
+
+        var currentAmount = effectiveAmount
+        var currentPlan = try plan(sendAmount: currentAmount, gasBudget: draftBudget)
+        var gasBudget = draftBudget
+        for _ in 0..<3 {
+            let simulated = try SuiAddressBalanceTransfer.transactionData(
+                plan: currentPlan,
+                sender: coin.address,
+                recipient: toAddress,
+                amount: currentAmount,
+                referenceGasPrice: referenceGasPrice,
+                gasBudget: gasBudget,
+                context: context,
+                nonce: .random(in: .min ... .max)
+            )
+            let nextBudget: BigInt
+            do {
+                let (computationCost, storageCost) = try await sui.dryRunTransaction(transactionBytes: simulated.base64EncodedString())
+                nextBudget = SuiConstants.gasBudget(computationCost: computationCost, storageCost: storageCost)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch let error as SuiService.Errors {
+                throw error
+            } catch let error as SuiRPCError {
+                throw error
+            } catch {
+                logger.warning(
+                    "Sui address-balance dry run failed, using default gas budget: \(error.localizedDescription, privacy: .private)"
+                )
+                nextBudget = SuiConstants.fallbackGasBudget
+            }
+            let nextAmount = (coin.isNativeToken && sendMaxAmount)
+                ? min(amount, max(BigInt.zero, totalNative - nextBudget))
+                : effectiveAmount
+            let nextPlan = try plan(sendAmount: nextAmount, gasBudget: nextBudget)
+            gasBudget = nextBudget
+            if nextPlan == currentPlan && nextAmount == currentAmount {
+                return .Sui(referenceGasPrice: referenceGasPrice, coins: [], gasBudget: gasBudget)
+            }
+            currentAmount = nextAmount
+            currentPlan = nextPlan
+        }
+        throw HelperError.runtimeError("suiGasEstimateUnsettledError".localized)
     }
 }

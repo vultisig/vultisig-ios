@@ -1610,6 +1610,7 @@
 "success" = "成功";
 "successful" = "成功";
 "successfully" = "成功";
+"suiGasEstimateUnsettledError" = "网络费用估算一直在变化。请稍候再试。";
 "suiMergeInto" = "合并到";
 "suiMutable" = "可变";
 "suiObjectsTo" = "对象到";

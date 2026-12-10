@@ -1610,6 +1610,7 @@
 "success" = "Erfolg";
 "successful" = "Erfolgreich";
 "successfully" = "erfolgreich";
+"suiGasEstimateUnsettledError" = "Die Schätzung der Netzwerkgebühr hat sich ständig geändert. Warten Sie einen Moment und versuchen Sie es erneut.";
 "suiMergeInto" = "Zusammenführen in";
 "suiMutable" = "Veränderbar";
 "suiObjectsTo" = "Objekte an";

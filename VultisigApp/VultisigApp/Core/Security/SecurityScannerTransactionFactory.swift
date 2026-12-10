@@ -165,12 +165,17 @@ private extension SecurityScannerTransactionFactory {
             throw HelperError.runtimeError("Error Blockchain Specific is not SUI")
         }
 
-        let coins = !specificCoins.isEmpty ? specificCoins : try await SuiService.shared.getAllCoins(coin: transaction.coin)
-        specific = BlockChainSpecific.Sui(
-            referenceGasPrice: referenceGasPrice,
-            coins: coins,
-            gasBudget: gasBudget
-        )
+        // Preserve empty `specificCoins` on positive sends: BlockChainService leaves it
+        // empty to signal the SIP-58 address-balance PTB path (`signSui`). Re-fetching
+        // owned coins here would make Blockaid scan a legacy `PaySui` tx while Sign signs `signSui`.
+        if specificCoins.isEmpty && transaction.amountInRaw <= .zero {
+            let coins = try await SuiService.shared.getAllCoins(coin: transaction.coin)
+            specific = BlockChainSpecific.Sui(
+                referenceGasPrice: referenceGasPrice,
+                coins: coins,
+                gasBudget: gasBudget
+            )
+        }
 
         let keySignPayload = try await KeysignPayloadFactory().buildTransfer(
             coin: transaction.coin,
