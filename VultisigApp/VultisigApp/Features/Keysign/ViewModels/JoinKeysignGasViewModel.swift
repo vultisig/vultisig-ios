@@ -50,9 +50,9 @@ struct JoinKeysignGasViewModel {
             return nil
         }
 
-        // When the dApp supplied explicit fee data via signAmino (e.g. Rujira
-        // CosmWasm calls where fee.amount = 0), prefer that over the estimated
-        // blockchainSpecific fee. This prevents the UI from showing a misleading
+        // When the signData carries explicit fee data (signDirect staking, or
+        // signAmino such as Rujira CosmWasm calls where fee.amount = 0), prefer
+        // that over the estimated blockchainSpecific fee. This prevents the UI from showing a misleading
         // non-zero network fee when the chain actually charges nothing.
         // Parity with vultisig-windows PR #3843.
         if let dappFee = payload.dappSuppliedCosmosFee() {

@@ -111,6 +111,36 @@ final class CosmosDappFeeFloorTests: XCTestCase {
         XCTAssertEqual(payload.dappSuppliedCosmosFee(), 7_500)
     }
 
+    // MARK: - signDirect display fee (native staking co-signer)
+
+    func testTerraSignDirectDisplayFeeComesFromAuthInfo() {
+        for (chain, amount) in [(Chain.terra, UInt64(20_000)), (.terraClassic, 133_333_334)] {
+            let coin = makeCoin(chain: chain, ticker: "LUNA", decimals: 6)
+            let signDirect = SignDirect(
+                bodyBytes: "",
+                authInfoBytes: Self.encodeAuthInfo(denom: "uluna", amount: String(amount), gasLimit: 800_000),
+                chainID: "",
+                accountNumber: "0"
+            )
+            let payload = makePayload(coin: coin, signData: .signDirect(signDirect))
+
+            XCTAssertEqual(payload.dappSuppliedCosmosFee(), amount)
+        }
+    }
+
+    func testSignDirectWithoutReadableNativeFeeFallsBack() {
+        let coin = makeCoin(chain: .terra, ticker: "LUNA", decimals: 6)
+        let foreignDenom = Self.encodeAuthInfo(denom: "uusd", amount: "1", gasLimit: 800_000)
+        for authInfoBytes in ["not base64!", "", foreignDenom] {
+            let signDirect = SignDirect(
+                bodyBytes: "", authInfoBytes: authInfoBytes, chainID: "", accountNumber: "0"
+            )
+            let payload = makePayload(coin: coin, signData: .signDirect(signDirect))
+
+            XCTAssertNil(payload.dappSuppliedCosmosFee())
+        }
+    }
+
     // MARK: - signDirect: validate (reject), never rewrite peer-shared bytes
 
     func testAkashSignDirectSubFloorFeeIsRejected() {

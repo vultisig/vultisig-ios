@@ -129,7 +129,7 @@ final class CosmosRedelegateTransactionViewModel: ObservableObject, Form {
             return 0
         }
         let divisor = pow(Decimal(10), coin.decimals)
-        return Decimal(entry.feeAmount) / divisor
+        return Decimal(entry.redelegateFeeAmount) / divisor
     }
 
     /// Insufficient-fee pre-flight. Redelegation moves staked balance between

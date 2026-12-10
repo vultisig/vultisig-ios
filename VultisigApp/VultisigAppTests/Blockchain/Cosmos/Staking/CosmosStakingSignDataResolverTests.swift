@@ -172,6 +172,49 @@ final class CosmosStakingSignDataResolverTests: XCTestCase {
         XCTAssertEqual(signDirect.authInfoBytes, expectedAuthInfo.base64EncodedString())
     }
 
+    // MARK: - Redelegate signs its own gas / fee (#5737)
+
+    func testTerraRedelegateSignsRedelegateGasAndFee() throws {
+        try assertRedelegateSigns(coin: Self.makeTerraCoin(), gasLimit: 800_000, feeAmount: 20_000)
+    }
+
+    func testTerraClassicRedelegateSignsRedelegateGasAndFee() throws {
+        // columbus-5 shares the address, key and denom shape; only the chain differs.
+        let terra = Self.makeTerraCoin()
+        let meta = CoinMeta(
+            chain: .terraClassic,
+            ticker: "LUNC",
+            logo: "lunc",
+            decimals: 6,
+            priceProviderId: "",
+            contractAddress: "",
+            isNativeToken: true
+        )
+        let coin = Coin(asset: meta, address: terra.address, hexPublicKey: terra.hexPublicKey)
+        try assertRedelegateSigns(coin: coin, gasLimit: 4_000_000, feeAmount: 133_333_334)
+    }
+
+    private func assertRedelegateSigns(coin: Coin, gasLimit: UInt64, feeAmount: UInt64) throws {
+        let payload = CosmosStakingPayload.redelegate(
+            src: Self.validValidator,
+            dst: Bech32TestUtils.encodeBech32(hrp: "terravaloper", payload: [UInt8](repeating: 7, count: 20)),
+            denom: "uluna",
+            amount: "1000000"
+        )
+        let signDirect = try CosmosStakingSignDataResolver.resolve(
+            sendTransaction: Self.makeSendTransaction(payload: payload, coin: coin),
+            chainSpecific: Self.makeChainSpecific()
+        )
+        let expectedAuthInfo = CosmosStakingHelper.buildAuthInfo(
+            pubKey: try XCTUnwrap(Data(hexString: coin.hexPublicKey)),
+            sequence: 42,
+            gasLimit: gasLimit,
+            feeDenom: "uluna",
+            feeAmount: feeAmount
+        )
+        XCTAssertEqual(signDirect.authInfoBytes, expectedAuthInfo.base64EncodedString())
+    }
+
     // MARK: - Preflight gating
 
     func testInvalidValidatorAddressIsRejectedBeforeSigning() {

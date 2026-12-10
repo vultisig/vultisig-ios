@@ -106,6 +106,18 @@ final class CosmosStakingConfigTests: XCTestCase {
         XCTAssertEqual(entry.unbondingDays, 21)
     }
 
+    func testRedelegateEntryValues() throws {
+        let terra = try CosmosStakingConfig.entry(for: .terra)
+        XCTAssertEqual(terra.redelegateGasLimit, 800_000)
+        XCTAssertEqual(terra.redelegateFeeAmount, 20_000)
+        let classic = try CosmosStakingConfig.entry(for: .terraClassic)
+        XCTAssertEqual(classic.redelegateGasLimit, 4_000_000)
+        XCTAssertEqual(classic.redelegateFeeAmount, 133_333_334)
+        let qbtc = try CosmosStakingConfig.entry(for: .qbtc)
+        XCTAssertEqual(qbtc.redelegateGasLimit, qbtc.gasLimit)
+        XCTAssertEqual(qbtc.redelegateFeeAmount, qbtc.feeAmount)
+    }
+
     func testTerraClassicGasIsFiveTimesPhoenix() throws {
         // Empirical fact pinned by agent-app on-chain measurements — the
         // columbus-5 stability-tax / value-per-byte module bills extra gas
