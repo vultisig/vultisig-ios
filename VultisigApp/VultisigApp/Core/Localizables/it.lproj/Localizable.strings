@@ -96,6 +96,7 @@
 "available" = "Disponibile";
 "availableLPUnits" = "Unità LP Disponibili";
 "availableNodes" = "Nodi Disponibili";
+"back" = "Indietro";
 "backup" = "Backup";
 "backupBannerSubtitle" = "Richiedi la custodia completa del vault";
 "backupBannerTitle" = "Esegui il backup del tuo Vault";
@@ -539,6 +540,8 @@
 "fastModeTitle" = "FAST";
 "fastSetUp" = "Configurazione rapida";
 "fastSign" = "Firma rapida";
+"fastVaultAlreadyExistsDescription" = "Sul server esiste già una Fast Vault per questa frase seed. Torna indietro e recupera il vault esistente, oppure scegli Secure Vault per una nuova configurazione MPC.";
+"fastVaultAlreadyExistsTitle" = "La Fast Vault esiste già";
 "fastVaultRegistrationFailed" = "Registrazione su Vultiserver non riuscita. Riprova.";
 "fastVaultSecureTextDescription" = "Solo 1 dispositivo necessario\nConserva piccoli fondi per azioni rapide\nVultiserver cofirma istantaneamente";
 "fee" = "Commissione";

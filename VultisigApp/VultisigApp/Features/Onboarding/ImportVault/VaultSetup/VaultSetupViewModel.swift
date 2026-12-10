@@ -7,10 +7,13 @@
 
 import Foundation
 import Combine
+import WalletCore
 
 final class VaultSetupViewModel: ObservableObject, Form {
     @Published var validForm: Bool = false
     private let setupType: KeyImportSetupType
+    private let skipsServerVaultCheck: Bool
+    private let fastVaultService: FastVaultService
 
     private(set) lazy var form: [FormField] = {
         // For secure setup, only name is required
@@ -48,8 +51,14 @@ final class VaultSetupViewModel: ObservableObject, Form {
         setupType.requiresFastSign
     }
 
-    init(setupType: KeyImportSetupType) {
+    init(
+        setupType: KeyImportSetupType,
+        skipsServerVaultCheck: Bool = false,
+        fastVaultService: FastVaultService = .shared
+    ) {
         self.setupType = setupType
+        self.skipsServerVaultCheck = skipsServerVaultCheck
+        self.fastVaultService = fastVaultService
 
         // Always require name field
         self.nameField = FormField(
@@ -135,6 +144,24 @@ final class VaultSetupViewModel: ObservableObject, Form {
 
     func isPasswordConfirmValid(value: String) -> Bool {
         passwordField.value.isNotEmpty && value == passwordField.value
+    }
+
+    /// Whether VultiServer already holds a share for the imported seed, which a
+    /// Fast import would overwrite. Only a confirmed share counts: a failed
+    /// lookup is indistinguishable from a missing share and must not block.
+    func hasServerVault(keyImportInput: KeyImportInput?) async -> Bool {
+        guard setupType.requiresFastSign,
+              !skipsServerVaultCheck,
+              let keyImportInput,
+              // The same master key keygen imports, so it becomes `pubKeyECDSA`.
+              let masterKey = HDWallet(mnemonic: keyImportInput.mnemonic, passphrase: "")?
+                  .getMasterKey(curve: .secp256k1) else {
+            return false
+        }
+        let pubKeyECDSA = masterKey
+            .getPublicKeySecp256k1(compressed: true)
+            .data.hexString
+        return await fastVaultService.presence(pubKeyECDSA: pubKeyECDSA) == .present
     }
 
     func getVault(keyImportInput: KeyImportInput?) -> Vault {

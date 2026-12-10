@@ -96,6 +96,7 @@
 "available" = "可用";
 "availableLPUnits" = "可用 LP 单位";
 "availableNodes" = "可用节点";
+"back" = "返回";
 "backup" = "备份";
 "backupBannerSubtitle" = "申请完整保管您的保险库";
 "backupBannerTitle" = "备份您的保险库";
@@ -539,6 +540,8 @@
 "fastModeTitle" = "FAST";
 "fastSetUp" = "快速设置";
 "fastSign" = "快速签名";
+"fastVaultAlreadyExistsDescription" = "服务器上已存在此助记词对应的 Fast Vault。请返回并恢复现有保险库，或选择 Secure Vault 进行新的 MPC 设置。";
+"fastVaultAlreadyExistsTitle" = "Fast Vault 已存在";
 "fastVaultRegistrationFailed" = "注册 Vultiserver 失败，请重试。";
 "fastVaultSecureTextDescription" = "只需 1 个设备\n存储小额资金以进行快速操作\nVultiserver 即时共同签名";
 "fee" = "费用";

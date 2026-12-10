@@ -96,6 +96,7 @@
 "available" = "Verfügbar";
 "availableLPUnits" = "Verfügbare LP-Einheiten";
 "availableNodes" = "Verfügbare Knoten";
+"back" = "Zurück";
 "backup" = "Backup";
 "backupBannerSubtitle" = "Vollständige Kontrolle über den Tresor anfordern";
 "backupBannerTitle" = "Sichern Sie Ihren Tresor";
@@ -539,6 +540,8 @@
 "fastModeTitle" = "FAST";
 "fastSetUp" = "Schnelle Einrichtung";
 "fastSign" = "Schnell signieren";
+"fastVaultAlreadyExistsDescription" = "Auf dem Server existiert bereits ein Fast Vault für diese Seed-Phrase. Gehe zurück und stelle den bestehenden Vault wieder her oder wähle Secure Vault für ein neues MPC-Setup.";
+"fastVaultAlreadyExistsTitle" = "Fast Vault existiert bereits";
 "fastVaultRegistrationFailed" = "Registrierung beim Vultiserver fehlgeschlagen. Bitte erneut versuchen.";
 "fastVaultSecureTextDescription" = "Nur 1 Gerät erforderlich\nKleine Beträge für schnelle Aktionen aufbewahren\nVultiserver signiert sofort mit";
 "fee" = "Gebühr";

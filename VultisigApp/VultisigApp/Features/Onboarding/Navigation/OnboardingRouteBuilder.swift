@@ -10,8 +10,18 @@ import SwiftUI
 struct OnboardingRouteBuilder {
 
     @ViewBuilder
-    func buildVaultSetupScreen(tssType: TssType, keyImportInput: KeyImportInput?, setupType: KeyImportSetupType?) -> some View {
-        VaultSetupScreen(tssType: tssType, keyImportInput: keyImportInput, setupType: setupType)
+    func buildVaultSetupScreen(
+        tssType: TssType,
+        keyImportInput: KeyImportInput?,
+        setupType: KeyImportSetupType?,
+        skipsServerVaultCheck: Bool
+    ) -> some View {
+        VaultSetupScreen(
+            tssType: tssType,
+            keyImportInput: keyImportInput,
+            setupType: setupType,
+            skipsServerVaultCheck: skipsServerVaultCheck
+        )
     }
 
     @ViewBuilder

@@ -96,6 +96,7 @@
 "available" = "Available";
 "availableLPUnits" = "Available LP Units";
 "availableNodes" = "Available Nodes";
+"back" = "Back";
 "backup" = "Backup";
 "backupBannerSubtitle" = "Request full vault custody";
 "backupBannerTitle" = "Back Up Your Vault";
@@ -539,6 +540,8 @@
 "fastModeTitle" = "FAST";
 "fastSetUp" = "Fast set-up";
 "fastSign" = "Fast Sign";
+"fastVaultAlreadyExistsDescription" = "A fast vault for this seed phrase already exists on the server. Go back and recover the existing vault, or choose Secure Vault for a new MPC setup.";
+"fastVaultAlreadyExistsTitle" = "Fast vault already exists";
 "fastVaultRegistrationFailed" = "Failed to register with Vultiserver. Please try again.";
 "fastVaultSecureTextDescription" = "Only 1 device needed\nStore small funds for quick actions\nVultiserver co-signs instantly";
 "fee" = "Fee";
