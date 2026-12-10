@@ -154,6 +154,50 @@ final class SuiAddressBalanceTransferTests: XCTestCase {
         XCTAssertNil(JoinKeysignReviewPresentation.signedTransfer(of: payload))
     }
 
+    /// When address balance is below the gas cost (e.g. leftover gas margin after
+    /// a previous MAX send), a native gas coin funds both gas and the transfer
+    /// alongside the address-balance withdrawal.
+    func testNativeSendWithGasCoinAndSubGasAddressBalanceRoundTrips() throws {
+        let gasBudget = BigInt(2_387_400)
+        let addressBalance = BigInt(1_299_301)
+        let sendAmount = BigInt(3_999_610_769)
+        let ctx = SuiAddressBalanceContext(
+            chainIdentifier: Self.context.chainIdentifier,
+            epoch: Self.context.epoch,
+            suiAddressBalance: addressBalance,
+            coinAddressBalance: addressBalance
+        )
+        let gasCoin = coinObject(type: Self.nativeLong, id: 0xd1, balance: "4000698868")
+        let plan = try SuiAddressBalanceTransfer.plan(
+            ownedCoins: [gasCoin],
+            isNativeToken: true,
+            contractAddress: "",
+            amount: sendAmount,
+            gasBudget: gasBudget,
+            context: ctx
+        )
+        XCTAssertEqual(plan.gasCoin?["objectID"], objectId(0xd1))
+        XCTAssertTrue(plan.ownedCoins.isEmpty)
+        XCTAssertEqual(plan.withdrawal, addressBalance)
+
+        let bytes = try SuiAddressBalanceTransfer.transactionData(
+            plan: plan,
+            sender: Self.sender,
+            recipient: Self.recipient,
+            amount: sendAmount,
+            referenceGasPrice: 100,
+            gasBudget: gasBudget,
+            context: ctx,
+            nonce: 12_345_678
+        )
+        let summary = try XCTUnwrap(SuiTransactionDataParser.parse(base64TransactionData: bytes.base64EncodedString()))
+        XCTAssertEqual(summary.gasPaymentCount, 1)
+        let sui = Coin(asset: TokensStore.Token.suiSUI, address: Self.sender, hexPublicKey: "")
+        let transfer = try XCTUnwrap(summary.singleTransfer(for: sui))
+        XCTAssertEqual(transfer.recipient, Self.recipient)
+        XCTAssertEqual(transfer.amount, 3_999_610_769)
+    }
+
     // MARK: - Helpers
 
     private func encode(_ plan: SuiAddressBalancePlan, amount: BigInt) throws -> Data {

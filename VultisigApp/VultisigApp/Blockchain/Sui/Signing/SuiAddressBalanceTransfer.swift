@@ -71,9 +71,17 @@ enum SuiAddressBalanceTransfer {
             }
             if let gasCoin = SuiCoinType.selectGasObject(nativeObjects, gasBudget: gasBudget) {
                 let gasId = gasCoin["objectID"] ?? .empty
+                let gasCoinBalance = SuiCoinType.balance(of: gasCoin)
+                let neededFromOthers = max(BigInt.zero, amount + gasBudget - gasCoinBalance)
                 let remaining = nativeObjects.filter { ($0["objectID"] ?? .empty) != gasId }
-                let spendSelected = SuiCoinType.selectInputCoins(remaining, covering: amount)
-                let spendWithdrawal = shortfall(of: amount, after: spendSelected)
+                let spendSelected = neededFromOthers > .zero
+                    ? SuiCoinType.selectInputCoins(
+                        remaining,
+                        covering: neededFromOthers,
+                        maxObjects: SuiConstants.maxInputCoinObjects - 1
+                    )
+                    : []
+                let spendWithdrawal = shortfall(of: neededFromOthers, after: spendSelected)
                 if context.suiAddressBalance >= spendWithdrawal {
                     return SuiAddressBalancePlan(coinType: coinType, ownedCoins: spendSelected, withdrawal: spendWithdrawal, gasCoin: gasCoin)
                 }
@@ -114,7 +122,18 @@ enum SuiAddressBalanceTransfer {
         guard amount > .zero, referenceGasPrice > .zero, gasBudget > .zero else {
             throw HelperError.runtimeError("Sui address-balance transfer amount and gas must be positive")
         }
-        guard plan.withdrawal >= .zero, plan.ownedTotal + plan.withdrawal >= amount else {
+        let isNative = SuiCoinType.isNative(plan.coinType)
+        let gasCoinSurplus: BigInt
+        if isNative, let gasCoin = plan.gasCoin {
+            let gasCoinBalance = SuiCoinType.balance(of: gasCoin)
+            guard gasCoinBalance >= gasBudget else {
+                throw HelperError.runtimeError("Sui address-balance transfer gas coin does not cover gas budget")
+            }
+            gasCoinSurplus = gasCoinBalance - gasBudget
+        } else {
+            gasCoinSurplus = .zero
+        }
+        guard plan.withdrawal >= .zero, plan.ownedTotal + gasCoinSurplus + plan.withdrawal >= amount else {
             throw HelperError.runtimeError("Sui address-balance transfer funding does not cover amount")
         }
         guard let recipientAddress = AnyAddress(string: recipient, coin: .sui) else {

@@ -1323,7 +1323,9 @@ private extension BlockChainService {
         let defaultBudget = SuiConstants.defaultGasBudget
         let nativeOwned = ownedCoins.filter { SuiCoinType.isNative($0["coinType"] ?? .empty) }
         let maxSingleCoinGas = nativeOwned.map { SuiCoinType.balance(of: $0) }.max() ?? .zero
-        let ownedNativeSum = SuiAddressBalanceTransfer.total(SuiCoinType.selectInputCoins(nativeOwned, covering: amount))
+        let ownedNativeSum = SuiAddressBalanceTransfer.total(
+            SuiCoinType.selectInputCoins(nativeOwned, covering: amount + defaultBudget)
+        )
         let totalNative = ownedNativeSum + context.suiAddressBalance
         let headroom: BigInt
         let effectiveAmount: BigInt
@@ -1332,18 +1334,9 @@ private extension BlockChainService {
             let cappedDraft = min(defaultBudget, headroom)
             effectiveAmount = min(amount, max(BigInt.zero, totalNative - cappedDraft))
         } else if coin.isNativeToken {
+            let totalHeadroom = max(BigInt.zero, totalNative - amount)
             let addrHeadroom = max(BigInt.zero, context.suiAddressBalance - max(BigInt.zero, amount - ownedNativeSum))
-            let usableSingleCoinGas = nativeOwned
-                .sorted { SuiCoinType.balance(of: $0) > SuiCoinType.balance(of: $1) }
-                .first { candidate in
-                    let gasId = candidate["objectID"] ?? .empty
-                    let remaining = nativeOwned.filter { ($0["objectID"] ?? .empty) != gasId }
-                    let remainingCovered = SuiAddressBalanceTransfer.total(
-                        SuiCoinType.selectInputCoins(remaining, covering: amount)
-                    )
-                    return remainingCovered + context.suiAddressBalance >= amount
-                }
-                .map { SuiCoinType.balance(of: $0) } ?? .zero
+            let usableSingleCoinGas = min(maxSingleCoinGas, totalHeadroom)
             headroom = max(addrHeadroom, usableSingleCoinGas)
             effectiveAmount = amount
         } else {
