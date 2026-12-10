@@ -43,61 +43,61 @@ struct TonStakeInteractor: StakeInteractor {
 
         // The persisted stake row is keyed by `coin`, and a TON wallet stakes
         // into a single nominator pool at a time, so aggregate into one
-        // position. Pick the pool with the largest total stake (active +
-        // pending) and keep its address for add-more / unstake.
-        guard let primary = pools.max(by: { totalStake($0) < totalStake($1) }) else {
+        // position. Pick the pool with the largest total stake (`totalStake`)
+        // and keep its address for add-more / unstake.
+        guard let primary = pools.max(by: { $0.totalStake < $1.totalStake }) else {
             return [StakePositionData(coin: snapshot.meta, type: .stake, amount: 0, availableToUnstake: 0)]
         }
 
-        // Include `pending_deposit`: a fresh nominator deposit sits there until
-        // the next validation cycle (hours), so a just-placed stake must still
-        // be visible rather than vanishing right after staking.
-        let divisor = pow(Decimal(10), snapshot.decimals)
-        let stakedAmount = totalStake(primary) / divisor
+        let poolInfo = await service.getStakingPoolInfo(poolAddress: primary.pool)
+
+        return [Self.position(for: primary, poolInfo: poolInfo, coin: snapshot.meta, decimals: snapshot.decimals)]
+    }
+
+    /// Maps one nominator-pool participation to the DeFi stake position.
+    static func position(
+        for info: TonAccountStakingInfo,
+        poolInfo: TonStakingPoolInfo?,
+        coin: CoinMeta,
+        decimals: Int
+    ) -> StakePositionData {
+        let stakedAmount = info.totalStake.description.toDecimal() / pow(Decimal(10), decimals)
 
         let normalizedAddress = TONAddressConverter.toUserFriendly(
-            address: primary.pool,
+            address: info.pool,
             bounceable: true,
             testnet: false
-        ) ?? primary.pool
+        ) ?? info.pool
 
-        let poolInfo = await service.getStakingPoolInfo(poolAddress: primary.pool)
         // tonapi reports `apy` as a percentage (13.27 → 13.27%); the staking
         // card formats with `.percent`, which expects the fraction.
         let apr: Double? = poolInfo?.apy.map { $0 / 100 }
 
         // A nominator withdrawal is two-step/cyclic: the first unstake REQUESTS
         // the withdrawal (`pending_withdraw`) and the funds stay locked until the
-        // validation cycle ends, after which they become claimable
-        // (`ready_withdraw`). While either is set, block both staking more and
-        // unstaking again, and surface roughly when the funds unlock.
-        let withdrawalPending = primary.pendingWithdraw > 0 || primary.readyWithdraw > 0
+        // validation cycle ends. While it is pending, block both staking more and
+        // unstaking again, and surface roughly when the funds unlock. A settled
+        // Whales withdrawal (`ready_withdraw`) is not locked: it is claimed with
+        // a second `Withdraw`, i.e. unstaking again.
+        let withdrawalPending = info.pendingWithdraw > 0
         let withdrawalUnlockTime: TimeInterval? = withdrawalPending
             ? poolInfo?.cycleEnd.map(TimeInterval.init)
             : nil
 
-        return [
-            StakePositionData(
-                coin: snapshot.meta,
-                type: .stake,
-                amount: stakedAmount,
-                // A nominator withdrawal unwinds the whole stake; whether it is
-                // currently permitted is `withdrawalUnlockTime`, not a ceiling.
-                availableToUnstake: stakedAmount,
-                apr: apr,
-                poolAddress: normalizedAddress,
-                poolImplementation: poolInfo?.implementation,
-                poolName: poolInfo?.name,
-                canStake: !withdrawalPending,
-                withdrawalUnlockTime: withdrawalUnlockTime
-            )
-        ]
-    }
-
-    /// Active stake plus the just-placed deposit awaiting the next validation
-    /// cycle, in nanotons.
-    private func totalStake(_ info: TonAccountStakingInfo) -> Decimal {
-        Decimal(info.amount) + Decimal(info.pendingDeposit)
+        return StakePositionData(
+            coin: coin,
+            type: .stake,
+            amount: stakedAmount,
+            // A nominator withdrawal unwinds the whole stake; whether it is
+            // currently permitted is `withdrawalUnlockTime`, not a ceiling.
+            availableToUnstake: stakedAmount,
+            apr: apr,
+            poolAddress: normalizedAddress,
+            poolImplementation: poolInfo?.implementation,
+            poolName: poolInfo?.name,
+            canStake: !withdrawalPending,
+            withdrawalUnlockTime: withdrawalUnlockTime
+        )
     }
 }
 
