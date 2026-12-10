@@ -312,10 +312,12 @@ struct KeysignPayload: Codable, Hashable {
         return coin.fiat(decimal: toAmountDecimal).description
     }
 
-    /// Returns the dApp-supplied fee amount (in base units) for Cosmos-based chains,
-    /// extracted from `signAmino.fee.amount`. Returns `nil` when no dApp signData is
-    /// present or the chain isn't Cosmos-rooted, letting callers fall back to the
-    /// estimated `blockChainSpecific` fee.
+    /// Returns the fee carried by the signData (in base units) for Cosmos-based
+    /// chains: `signAmino.fee.amount`, or the fee inside
+    /// `signDirect.authInfoBytes` (native staking, QBTC, dApp requests). Returns
+    /// `nil` when there is no signData, it has no native-denom fee, or the chain
+    /// isn't Cosmos-rooted, letting callers fall back to the estimated
+    /// `blockChainSpecific` fee.
     ///
     /// Fixes: Rujira CosmWasm calls declare `fee.amount = 0` but the estimate shows
     /// a non-zero fallback (e.g. 0.02 RUNE). Parity with Windows PR #3843.
@@ -324,41 +326,45 @@ struct KeysignPayload: Codable, Hashable {
             return nil
         }
 
-        // signAmino path: fee is directly accessible.
-        // Filter by the chain's native fee denom to avoid mixing denominations
-        // (e.g. native token + IBC token fees summed together).
+        let nativeDenom = coin.chain.feeUnit.lowercased()
+
         if let amino = signAmino {
-            let nativeDenom = coin.chain.feeUnit.lowercased()
-            let denomMatched = amino.fee.amount
-                .filter { $0.denom.lowercased() == nativeDenom }
-                .compactMap { UInt64($0.amount) }
-            if !denomMatched.isEmpty {
-                // Checked summation: untrusted native-denom fee amounts could
-                // overflow UInt64 and trap; fail safe by returning nil so the
-                // caller falls back to the estimated fee.
-                var supplied: UInt64 = 0
-                for value in denomMatched {
-                    let (sum, overflow) = supplied.addingReportingOverflow(value)
-                    guard !overflow else { return nil }
-                    supplied = sum
-                }
-                // Apply the same floor the signing path uses (see
-                // CosmosSignDataBuilder.getFee), so the displayed dApp fee can
-                // never fall below the live network minimum and stays equal to
-                // the signed fee. Non-floored chains return `supplied` verbatim.
-                let gasLimit = UInt64(amino.fee.gas) ?? 0
-                return CosmosFeeFloorConfig.flooredFee(
-                    for: coin.chain,
-                    computedFee: supplied,
-                    gasLimit: gasLimit
-                )
+            guard let supplied = Self.sumFee(amino.fee.amount.map { ($0.denom, $0.amount) }, denom: nativeDenom) else {
+                return nil
             }
-            return nil
+            // Apply the same floor the signing path uses (see
+            // CosmosSignDataBuilder.getFee), so the displayed dApp fee can
+            // never fall below the live network minimum and stays equal to
+            // the signed fee. Non-floored chains return `supplied` verbatim.
+            return CosmosFeeFloorConfig.flooredFee(
+                for: coin.chain,
+                computedFee: supplied,
+                gasLimit: UInt64(amino.fee.gas) ?? 0
+            )
         }
 
-        // signDirect would require protobuf decoding of authInfoBytes — skip for now.
-        // Rujira CosmWasm uses signAmino as the primary signing path.
+        // signDirect bytes are signed verbatim, so no floor: show what they say.
+        if let direct = signDirect,
+           let authInfo = Data(base64Encoded: direct.authInfoBytes),
+           let fee = CosmosSignDirectParser.extractFee(from: authInfo) {
+            return Self.sumFee(fee.amounts, denom: nativeDenom)
+        }
+
         return nil
+    }
+
+    /// Sum of the fee coins in `denom`, or `nil` when there are none. Checked:
+    /// untrusted amounts could overflow UInt64 and trap, so that is `nil` too.
+    private static func sumFee(_ coins: [(denom: String, amount: String)], denom: String) -> UInt64? {
+        let amounts = coins.filter { $0.denom.lowercased() == denom }.compactMap { UInt64($0.amount) }
+        guard !amounts.isEmpty else { return nil }
+        var total: UInt64 = 0
+        for value in amounts {
+            let (sum, overflow) = total.addingReportingOverflow(value)
+            guard !overflow else { return nil }
+            total = sum
+        }
+        return total
     }
 
     static let example = KeysignPayload(
