@@ -56,7 +56,12 @@ final class TonStakeWithdrawalPendingTests: XCTestCase {
         )
     }
 
-    private func mappedPosition(amount: Int64, pendingWithdraw: Int64, readyWithdraw: Int64) throws -> StakePosition {
+    private func mappedPosition(
+        amount: Int64,
+        pendingWithdraw: Int64,
+        readyWithdraw: Int64,
+        poolInfoJSON: String = #"{"cycle_end": 4000000000}"#
+    ) throws -> StakePosition {
         let info = TonAccountStakingInfo(
             pool: "EQpool",
             amount: amount,
@@ -64,9 +69,7 @@ final class TonStakeWithdrawalPendingTests: XCTestCase {
             pendingWithdraw: pendingWithdraw,
             readyWithdraw: readyWithdraw
         )
-        let poolInfo = try JSONDecoder().decode(TonStakingPoolInfo.self, from: Data(
-            #"{"cycle_end": 4000000000}"#.utf8
-        ))
+        let poolInfo = try JSONDecoder().decode(TonStakingPoolInfo.self, from: Data(poolInfoJSON.utf8))
         let dto = TonStakeInteractor.position(
             for: info,
             poolInfo: poolInfo,
@@ -98,6 +101,19 @@ final class TonStakeWithdrawalPendingTests: XCTestCase {
         XCTAssertEqual(position.amount, 5)
         XCTAssertFalse(position.canStake)
         XCTAssertFalse(position.canUnstake)
+    }
+
+    func testPendingWithdrawalStaysLockedWithoutCycleEnd() throws {
+        let position = try mappedPosition(
+            amount: 0,
+            pendingWithdraw: 5_000_000_000,
+            readyWithdraw: 0,
+            poolInfoJSON: "{}"
+        )
+
+        XCTAssertFalse(position.canStake)
+        XCTAssertFalse(position.canUnstake)
+        XCTAssertEqual(position.unstakeMessage, String(format: "tonWithdrawalPendingNoDateMessage".localized, "TON"))
     }
 
     func testNormalPositionIsUnaffected() {

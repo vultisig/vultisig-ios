@@ -1742,6 +1742,7 @@
 "tonStakingSelectPool" = "Seleccionar Pool";
 "tonUnstakeFullWithdrawalNotice" = "Los pools de nominadores de TON solo admiten el retiro total. Se retirará todo tu staking.";
 "tonWithdrawalPendingMessage" = "Retiro en curso. Tu %@ se desbloqueará alrededor del %@.";
+"tonWithdrawalPendingNoDateMessage" = "Retiro en curso. Tu %@ está bloqueado hasta que se complete.";
 "totalFee" = "Comisión total";
 "totalRewardsEarned" = "Total de Recompensas Ganadas";
 "touchIDUnlockTitle" = "Desbloqueo con Touch ID";

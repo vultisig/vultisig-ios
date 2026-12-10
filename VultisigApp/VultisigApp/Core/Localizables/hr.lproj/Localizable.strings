@@ -1742,6 +1742,7 @@
 "tonStakingSelectPool" = "Odaberi Pool";
 "tonUnstakeFullWithdrawalNotice" = "TON nominatorski poolovi podržavaju samo potpuno povlačenje. Cijeli vaš ulog bit će povučen.";
 "tonWithdrawalPendingMessage" = "Povlačenje u tijeku. Vaš %@ bit će otključan oko %@.";
+"tonWithdrawalPendingNoDateMessage" = "Povlačenje u tijeku. Vaš %@ zaključan je dok ne završi.";
 "totalFee" = "Ukupna naknada";
 "totalRewardsEarned" = "Ukupno Zarađene Nagrade";
 "touchIDUnlockTitle" = "Otključavanje Touch ID-jem";

@@ -80,8 +80,10 @@ struct TonStakeInteractor: StakeInteractor {
         // Whales withdrawal (`ready_withdraw`) is not locked: it is claimed with
         // a second `Withdraw`, i.e. unstaking again.
         let withdrawalPending = info.pendingWithdraw > 0
+        // The position locks on a non-nil unlock time, so a pending withdrawal
+        // with no `cycle_end` still needs one.
         let withdrawalUnlockTime: TimeInterval? = withdrawalPending
-            ? poolInfo?.cycleEnd.map(TimeInterval.init)
+            ? poolInfo?.cycleEnd.map(TimeInterval.init) ?? StakePosition.unknownUnlockTime
             : nil
 
         return StakePositionData(

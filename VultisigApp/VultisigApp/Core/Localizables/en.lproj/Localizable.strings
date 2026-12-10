@@ -1742,6 +1742,7 @@
 "tonStakingSelectPool" = "Select Pool";
 "tonUnstakeFullWithdrawalNotice" = "TON nominator pools support full withdrawal only. Your entire stake will be unstaked.";
 "tonWithdrawalPendingMessage" = "Withdrawal in progress. Your %@ will be unlocked around %@.";
+"tonWithdrawalPendingNoDateMessage" = "Withdrawal in progress. Your %@ is locked until it completes.";
 "totalFee" = "Total Fee";
 "totalRewardsEarned" = "Total Rewards Earned";
 "touchIDUnlockTitle" = "Touch ID Unlock";

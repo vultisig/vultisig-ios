@@ -1742,6 +1742,7 @@
 "tonStakingSelectPool" = "选择质押池";
 "tonUnstakeFullWithdrawalNotice" = "TON 提名人质押池仅支持全额提取。您的全部质押将被解除。";
 "tonWithdrawalPendingMessage" = "提现进行中。您的 %@ 将在 %@ 左右解锁。";
+"tonWithdrawalPendingNoDateMessage" = "提现进行中。完成前您的 %@ 处于锁定状态。";
 "totalFee" = "总费用";
 "totalRewardsEarned" = "已获得的总奖励";
 "touchIDUnlockTitle" = "触控 ID 解锁";

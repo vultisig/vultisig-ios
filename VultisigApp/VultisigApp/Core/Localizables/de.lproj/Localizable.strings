@@ -1742,6 +1742,7 @@
 "tonStakingSelectPool" = "Pool auswählen";
 "tonUnstakeFullWithdrawalNotice" = "TON-Nominator-Pools unterstützen nur die vollständige Auszahlung. Ihr gesamter Stake wird aufgelöst.";
 "tonWithdrawalPendingMessage" = "Auszahlung läuft. Ihre %@ werden etwa am %@ freigegeben.";
+"tonWithdrawalPendingNoDateMessage" = "Auszahlung läuft. Ihre %@ sind bis zum Abschluss gesperrt.";
 "totalFee" = "Gesamtgebühr";
 "totalRewardsEarned" = "Insgesamt verdiente Belohnungen";
 "touchIDUnlockTitle" = "Entsperren mit Touch ID";

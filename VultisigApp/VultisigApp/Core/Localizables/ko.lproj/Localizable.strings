@@ -1742,6 +1742,7 @@
 "tonStakingSelectPool" = "풀 선택";
 "tonUnstakeFullWithdrawalNotice" = "TON 노미네이터 풀은 전액 인출만 지원합니다. 전체 스테이킹이 해제됩니다.";
 "tonWithdrawalPendingMessage" = "출금 진행 중입니다. %@은(는) %@경에 잠금 해제됩니다.";
+"tonWithdrawalPendingNoDateMessage" = "출금 진행 중입니다. 완료될 때까지 %@은(는) 잠겨 있습니다.";
 "totalFee" = "총 수수료";
 "totalRewardsEarned" = "총 획득 보상";
 "touchIDUnlockTitle" = "Touch ID로 잠금 해제";
