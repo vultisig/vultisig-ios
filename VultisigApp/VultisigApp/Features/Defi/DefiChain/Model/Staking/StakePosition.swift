@@ -67,6 +67,9 @@ final class StakePosition {
     /// `nil` for non-Solana rows.
     var activationState: String?
 
+    /// `withdrawalUnlockTime` of a pending withdrawal whose unlock date is unknown.
+    static let unknownUnlockTime: TimeInterval = 0
+
     /// `false` while a withdrawal is pending (the deposit is locked); `true`
     /// otherwise, so chains without a pending-withdrawal concept are unaffected.
     var canStake: Bool {
@@ -88,6 +91,9 @@ final class StakePosition {
 
     var unstakeMessage: String? {
         if let unlockTime = withdrawalUnlockTime {
+            guard unlockTime != Self.unknownUnlockTime else {
+                return String(format: "tonWithdrawalPendingNoDateMessage".localized, coin.ticker)
+            }
             let date = CustomDateFormatter.formatMonthDayYear(unlockTime)
             return String(format: "tonWithdrawalPendingMessage".localized, coin.ticker, date)
         }

@@ -82,7 +82,7 @@ struct TonStakedPositionReader: PositionReading {
             return nil
         }
 
-        let raw = BigInt(position.amount) + BigInt(position.pendingDeposit)
+        let raw = position.totalStake
         guard raw > 0 else { return nil }
         let amount = coin.decimal(for: raw)
         return HeroCoinAmount(amount: amount, coin: coin)
