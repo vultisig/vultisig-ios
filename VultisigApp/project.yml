@@ -100,9 +100,12 @@ packages:
     # hash, gas fee), the wire fields a NEAR co-signer needs to sign the same
     # bytes. The pins in between only append fields (`TonGasless`).
     #
-    # This revision is the commit that merged commondata#119
-    # (`KeysignPayload.near_specific`) into upstream `main`.
-    revision: d72ee89b5948ed78792d344f1146cb2bfdd1e377
+    # Advanced for `Vault.public_key_mldsa65` (commondata#121), which carries the
+    # ML-DSA-65 key; `public_key_mldsa44` stays for the obsolete 44 key.
+    #
+    # This revision includes commondata#119 (`KeysignPayload.near_specific`)
+    # and commondata#121 (`Vault.public_key_mldsa65`) in upstream `main`.
+    revision: a8a517bc448f60ef115c5eb928c8aeef3f1a34a0
   WalletCore:
     url: https://github.com/vultisig/walletcore-spm
     exactVersion: 4.10.1

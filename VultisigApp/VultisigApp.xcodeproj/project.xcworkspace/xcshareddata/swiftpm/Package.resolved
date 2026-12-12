@@ -32,7 +32,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/vultisig/commondata",
       "state" : {
-        "revision" : "d72ee89b5948ed78792d344f1146cb2bfdd1e377"
+        "revision" : "a8a517bc448f60ef115c5eb928c8aeef3f1a34a0"
       }
     },
     {
