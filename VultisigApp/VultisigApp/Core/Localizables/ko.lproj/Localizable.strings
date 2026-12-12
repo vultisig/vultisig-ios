@@ -16,9 +16,15 @@
 "addFolder" = "폴더 추가";
 "addFriendsReferral" = "친구 추천 코드 추가";
 "addingToken" = "토큰 추가 중...";
+"addLpAmountBelowMinimum" = "THORChain은 %@ 미만의 예치금을 반영하지 않습니다.";
+"addLpChecksUnavailable" = "THORChain이 이 예치를 받을지 확인할 수 없습니다. 다시 시도해 주세요.";
 "addLpDestinationUnavailable" = "입금 대상을 확인할 수 없습니다. 다시 시도해 주세요.";
 "addLpNoDepositablePools" = "이 체인의 풀 중 이 볼트가 보유한 자산이 있는 풀이 없습니다.";
+"addLpPendingAddressMismatch" = "대기 중인 %@ 예치가 다른 주소를 기다리고 있어 THORChain이 이 예치를 환불합니다.";
+"addLpPoolDepositsPaused" = "THORChain에서 %@ 풀 예치가 일시 중지되었습니다. 나중에 다시 시도해 주세요.";
 "addLpPoolTitle" = "풀";
+"addLpPositionHasNoAssetAddress" = "%@ 포지션에 연결된 자산 주소가 없어 THORChain이 이 예치를 환불합니다.";
+"addLpPositionPairedElsewhere" = "%@ 포지션이 다른 자산 주소와 연결되어 있어 THORChain이 이 예치를 환불합니다.";
 "addLpSelectPool" = "풀 선택";
 "addMemo" = "메모 추가";
 "addNewChainToVault1" = "볼트에 ";
@@ -90,6 +96,7 @@
 "available" = "사용 가능";
 "availableLPUnits" = "사용 가능한 LP 단위";
 "availableNodes" = "사용 가능한 노드";
+"back" = "뒤로";
 "backup" = "백업";
 "backupBannerSubtitle" = "볼트 전체 보관 권한 요청";
 "backupBannerTitle" = "볼트를 백업하세요";
@@ -269,6 +276,8 @@
 "copyContractAddress" = "컨트랙트 주소 복사";
 "copyLink" = "링크 복사";
 "correctAmountCheck" = "금액이 올바릅니다";
+"cosmosPartialSummaryTitle" = "경고";
+"cosmosPartialSummaryWarning" = "이 요청의 일부는 여기에 요약되지 않았습니다. 아래의 전체 트랜잭션을 확인하세요.";
 "cosmosStakingActionClaim" = "청구";
 "cosmosStakingActionDelegate" = "위임";
 "cosmosStakingActionRedelegate" = "재위임";
@@ -312,6 +321,7 @@
 "cosmosStakingValidatorCommission" = "수수료";
 "cosmosStakingValidatorJailed" = "제재됨";
 "cosmosStakingValidatorPicker" = "검증인";
+"cosmosTransaction" = "Cosmos 트랜잭션";
 "costs" = "비용";
 "createFolder" = "폴더 생성";
 "createNewVault" = "새 볼트 생성";
@@ -411,6 +421,7 @@
 "doneVerbRedelegated" = "재위임됨";
 "doneVerbRemovedLiquidity" = "유동성 제거됨";
 "doneVerbSent" = "전송됨";
+"doneVerbSigned" = "서명됨";
 "doneVerbStaked" = "스테이킹됨";
 "doneVerbSwitched" = "전환됨";
 "doneVerbUnbonded" = "언본딩됨";
@@ -529,6 +540,8 @@
 "fastModeTitle" = "FAST";
 "fastSetUp" = "빠른 설정";
 "fastSign" = "빠른 서명";
+"fastVaultAlreadyExistsDescription" = "이 시드 구문의 Fast Vault가 이미 서버에 있습니다. 뒤로 돌아가 기존 볼트를 복구하거나, 새 MPC 설정을 하려면 Secure Vault를 선택하세요.";
+"fastVaultAlreadyExistsTitle" = "Fast Vault가 이미 존재합니다";
 "fastVaultRegistrationFailed" = "Vultiserver 등록에 실패했습니다. 다시 시도해 주세요.";
 "fastVaultSecureTextDescription" = "기기 1개만 필요\n빠른 작업을 위한 소액 자금 저장\nVultiserver가 즉시 공동 서명";
 "fee" = "수수료";
@@ -691,8 +704,8 @@
 "joinSend" = "전송 참여";
 "joinSwap" = "스왑 참여";
 "joinTransactionSigning" = "트랜잭션 서명 참여";
-"kaminoBannerSubtitle" = "Kamino로 수익을 시작하세요";
-"kaminoBannerTitle" = "솔라나 신규";
+"kaminoBannerSubtitle" = "잠자는 USDC를 굴려보세요";
+"kaminoBannerTitle" = "Kamino와 함께";
 "kaminoDepositMinimum" = "최소 예치 금액은 %@ %@입니다.";
 "kaminoDepositMissingCoin" = "예치하기 전에 Solana의 %@을(를) 볼트에 추가하세요.";
 "kaminoDepositTitle" = "예치";
@@ -708,6 +721,9 @@
 "kaminoEarnWithdraw" = "출금";
 "kaminoErrorVaultMetadataMismatch" = "Kamino가 %1$@을(를) %2$@(으)로 보고했습니다. 이 볼트의 값은 %3$@입니다";
 "kaminoErrorVaultNotInRegistry" = "볼트 %@은(는) 이 앱이 지원하는 볼트가 아닙니다";
+"kaminoInsufficientSol" = "SOL이 부족합니다. 볼트에 SOL을 추가한 후 다시 시도하세요.";
+"kaminoInsufficientSolAmounts" = "SOL이 부족합니다. 이 예치에는 약 %1$@ SOL이 필요하며, 볼트에는 %2$@ SOL이 있습니다.";
+"kaminoInsufficientToken" = "%@이(가) 부족합니다.";
 "kaminoLoadFailed" = "이 볼트를 불러오지 못했습니다: %@";
 "kaminoPayerBalanceUnavailable" = "Solana가 이 트랜잭션의 비용을 반환하지 않아 최대 금액을 계산할 수 없습니다.";
 "kaminoSimulationFailed" = "이 트랜잭션은 Solana에서 실패합니다: %@";
@@ -929,8 +945,6 @@
 "loadingSecuredAssets" = "보안 자산 로딩 중...";
 "localModeWaitingOnDevices" = "로컬 모드, 기기 대기 중...";
 "lockAfterTitle" = "자동 잠금 시간";
-"lockTime" = "잠금 시간";
-"lockTimeSubtitle" = "앱이 자동으로 잠기기까지의 시간 설정";
 "loginUsingFaceID" = "Face ID로 로그인";
 "loginUsingOpticID" = "Optic ID로 로그인";
 "loginUsingTouchID" = "Touch ID로 로그인";
@@ -1185,6 +1199,8 @@
 "passwordIsRequired" = "비밀번호가 필요합니다.";
 "passwordMismatch" = "비밀번호 불일치";
 "paste" = "붙여넣기";
+"payoutAsset" = "지급 자산";
+"payoutPercentage" = "지급 비율";
 "peerDiscoveryInfoDescription" = "다른 기기에서 앱을 열고 \"QR 스캔\"을 탭하여 연결하세요.";
 "peerDiscoveryInfoTitle" = "다른 기기의 QR을 스캔하세요";
 "peerDiscoveryScanDeviceDisclaimer" = "다른 기기로 QR을 스캔하세요. 3기기 설정 권장, 2개로도 충분합니다.";
@@ -1309,7 +1325,7 @@
 "referralOnboardingTitle1" = "추천 코드 만들기";
 "referralOnboardingTitle2" = "친구와 공유하기";
 "referralOnboardingTitle3" = "자동으로 10 bps 수수료 보상 받기";
-"referralOnboardingTitle4" = "추천 코드 사용 - 5bps 절약";
+"referralOnboardingTitle4" = "추천 코드 사용 - 10% 절약";
 "referralProgram" = "추천 프로그램";
 "referralProgramTooltipDescription" = "추천 프로그램은 THORChain 스왑에 적용되며 최선 노력 방식으로 운영됩니다. Vultisig 추천을 사용하려면 THORName을 등록해야 합니다. 등록 수수료는 THORChain 네트워크에 지불되는 10 RUNE과 연간 1 RUNE입니다.";
 "referralRewardsBannerSubtitle" = "추천 코드를 추가하세요";
@@ -1346,6 +1362,10 @@
 "reviewYourVaultDevices" = "볼트 기기 검토";
 "rewardHistoryNodeAddress" = "노드: %@";
 "rewardHistoryUnavailable" = "보상 내역을 불러올 수 없습니다";
+"rewardsPayout" = "보상 지급";
+"rewardsPayoutCaption" = "본드 보상의 %d%%가 지급됩니다. 나머지는 본드 금액에 다시 추가됩니다.";
+"rewardsPayoutCaptionNone" = "본드 보상 전액이 본드 금액에 다시 추가됩니다.";
+"rewardsPayoutDescription" = "본드 보상의 일부를 RUNE으로 지급받으세요.";
 "rippleCustomTokenInvalidFormat" = "XRP 토큰을 currency.issuer 형식으로 입력하세요 — 토큰 코드(예: USD 또는 SOLO) 다음에 발행자 주소를 입력합니다.";
 "rippleFieldAmount" = "금액";
 "rippleFieldDeliverMin" = "Deliver Min";
@@ -1521,6 +1541,7 @@
 "signer" = "서명자";
 "signFasterThanEverBefore" = "그 어느 때보다 빠르게 서명하세요";
 "signingErrorTryAgain" = "서명 오류";
+"signingManyInputsNotice" = "%d개의 입력에 서명하는 중입니다. 평소보다 시간이 더 걸립니다.";
 "signingMethod" = "서명 방식";
 "signingTransaction" = "트랜잭션 서명 중";
 "signTransaction" = "트랜잭션 서명";
@@ -1589,6 +1610,7 @@
 "success" = "성공";
 "successful" = "성공적";
 "successfully" = "성공적으로";
+"suiGasEstimateUnsettledError" = "네트워크 수수료 예상치가 계속 바뀌었습니다. 잠시 후 다시 시도하세요.";
 "suiMergeInto" = "병합 대상";
 "suiMutable" = "변경 가능";
 "suiObjectsTo" = "객체 대상";
@@ -1671,7 +1693,7 @@
 "swapKitErrorUnableToBuildTransaction" = "이 경로는 현재 사용할 수 없습니다. 다른 공급자를 시도하세요";
 "swapKitErrorUnsupportedShieldedTransaction" = "Vultisig는 비공개(shielded) Zcash 트랜잭션에 서명할 수 없습니다";
 "swapKitErrorUnsupportedTxType" = "SwapKit 트랜잭션 유형 %@는 iOS에서 아직 지원되지 않습니다";
-"swapKitErrorUnsupportedZcashVersion" = "지원되지 않는 Zcash 트랜잭션 버전 (버전 %1$@, 그룹 %2$@) — Sapling v4만 서명 가능합니다";
+"swapKitErrorUnsupportedZcashVersion" = "지원되지 않는 Zcash 트랜잭션 버전 (버전 %1$@, 그룹 %2$@) — v5 (NU5)만 서명 가능합니다";
 "swapKitStatusFailedReason" = "SwapKit 추적기에서 스왑이 실패했습니다";
 "swapKitStatusRefundedReason" = "스왑이 원래 주소로 환불되었습니다";
 "swapKitViewOnTracker" = "SwapKit 추적기에서 보기";
@@ -1724,6 +1746,7 @@
 "tonStakingSelectPool" = "풀 선택";
 "tonUnstakeFullWithdrawalNotice" = "TON 노미네이터 풀은 전액 인출만 지원합니다. 전체 스테이킹이 해제됩니다.";
 "tonWithdrawalPendingMessage" = "출금 진행 중입니다. %@은(는) %@경에 잠금 해제됩니다.";
+"tonWithdrawalPendingNoDateMessage" = "출금 진행 중입니다. 완료될 때까지 %@은(는) 잠겨 있습니다.";
 "totalFee" = "총 수수료";
 "totalRewardsEarned" = "총 획득 보상";
 "touchIDUnlockTitle" = "Touch ID로 잠금 해제";

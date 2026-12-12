@@ -9,7 +9,7 @@
 
 import Foundation
 
-struct BondRewardHistoryEntry: Identifiable, Equatable, Sendable {
+struct BondRewardHistoryEntry: Identifiable, Equatable, Sendable, Codable {
     /// Unique within one history: the churn height for a bond, the payout's
     /// unix second for TCY staking (Midgard sends no height for those).
     let id: Int
@@ -26,9 +26,8 @@ extension BondRewardHistoryEntry {
 
 /// The outcome of one historical `?height=` query, distinguishing a
 /// successfully decoded "not a bond provider here" snapshot (the legitimate
-/// stop-walking-backward signal) from a network/decode failure (which must
-/// propagate as an error rather than being read as the same signal — see
-/// `getBondRewardHistory` on both chain API services).
+/// stop-walking-backward signal) from a network/decode failure, which also
+/// ends the walk — see `BondRewardHistoryWalker`.
 enum BondRewardHistoryQueryResult: Sendable {
     case found(BondRewardHistoryEntry)
     case notAProvider
@@ -36,11 +35,11 @@ enum BondRewardHistoryQueryResult: Sendable {
 }
 
 enum BondRewardHistoryConfig {
-    /// Cap on how many past churns the rewards-earned sheet considers. Well
-    /// below the network's full churn history (400+) — the sheet renders
-    /// recent history, not an audit trail.
-    static let limit = 20
+    /// Only churns this recent are read from the node: liquify keeps about 13 days of state.
+    static let fetchWindow: TimeInterval = 13 * 24 * 60 * 60
     /// How many historical `?height=` queries run at once while building the
     /// sheet's history.
     static let concurrency = 5
+    /// Midgard's largest `limit` for `/actions`.
+    static let unbondPageSize = 50
 }

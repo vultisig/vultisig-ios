@@ -64,19 +64,14 @@ enum SwapCryptoLogic {
 
     // MARK: - Amount conversions
 
-    static func fromAmountDecimal(fromAmount: String) -> Decimal {
-        fromAmount.toDecimal()
-    }
-
-    static func amountInCoinDecimal(fromAmount: String, fromCoin: Coin) -> BigInt {
-        let amount = fromAmount.toDecimal()
+    /// The broadcast amount, from the `Decimal` the form parsed. Never a String:
+    /// re-parsing `Decimal.description` in de_DE reads "12.345" as 12345.
+    static func amountInCoinDecimal(fromAmount amount: Decimal, fromCoin: Coin) -> BigInt {
         let raw = fromCoin.raw(for: amount)
 
-        // `raw(for:)` rounds UP, and the amount text round-trips through
-        // `NumberFormatter`, which keeps only ~16 significant digits and rounds
-        // half-up. A 100% preset on an 18-decimal asset therefore parses back a
-        // hair ABOVE the balance and would broadcast more base units than the
-        // wallet holds — a transaction the chain rejects.
+        // `raw(for:)` rounds UP, so an amount carrying more precision than the
+        // coin (or a preset rounded above the balance) would broadcast more base
+        // units than the wallet holds — a transaction the chain rejects.
         //
         // This is the broadcast amount, so the invariant is simply that it can
         // never exceed the balance. Over-spends are caught elsewhere, on a
@@ -277,10 +272,6 @@ enum SwapCryptoLogic {
     /// signing or validation — only the firm `quote` does. Returns nil when the
     /// input amount is non-positive or, without a model, when either price is
     /// missing, so the view can fall back to empty/0.
-    static func toAmountIndicative(fromCoin: Coin, toCoin: Coin, fromAmount: String) -> Decimal? {
-        toAmountIndicative(fromCoin: fromCoin, toCoin: toCoin, fromAmount: SwapAmountInput.parseToken(fromAmount) ?? .zero)
-    }
-
     static func toAmountIndicative(
         fromCoin: Coin,
         toCoin: Coin,
@@ -436,8 +427,8 @@ enum SwapCryptoLogic {
 
     // MARK: - Display: amounts
 
-    static func fromFiatAmount(fromCoin: Coin, fromAmount: String) -> String {
-        let fiatDecimal = fromCoin.fiat(decimal: fromAmountDecimal(fromAmount: fromAmount))
+    static func fromFiatAmount(fromCoin: Coin, fromAmount: Decimal) -> String {
+        let fiatDecimal = fromCoin.fiat(decimal: fromAmount)
         return fiatDecimal.formatForDisplay()
     }
 
@@ -599,22 +590,6 @@ enum SwapCryptoLogic {
         fromCoin: Coin,
         toCoin: Coin,
         feeCoin: Coin,
-        fromAmount: String,
-        vultDiscountBps: Int,
-        referralDiscountBps: Int
-    ) -> String {
-        baseAffiliateFee(
-            quote: quote, fromCoin: fromCoin, toCoin: toCoin, feeCoin: feeCoin,
-            fromAmount: SwapAmountInput.parseToken(fromAmount) ?? .zero, vultDiscountBps: vultDiscountBps,
-            referralDiscountBps: referralDiscountBps
-        )
-    }
-
-    static func baseAffiliateFee(
-        quote: SwapQuote?,
-        fromCoin: Coin,
-        toCoin: Coin,
-        feeCoin: Coin,
         fromAmount: Decimal,
         vultDiscountBps: Int,
         referralDiscountBps: Int
@@ -761,8 +736,13 @@ enum SwapCryptoLogic {
         max(0, min(bps, affiliateListFeeBps)) * 100 / affiliateListFeeBps
     }
 
-    static func vultDiscountLabel(vultDiscountBps: Int) -> String {
-        let percentage = percentOffListFee(bps: vultDiscountBps)
+    /// Share of the list fee the VULT tier actually waives. A referred THORChain swap
+    /// still pays the referrer, so Ultimate waives 35 of 50 bps there (70%).
+    static func vultDiscountLabel(quote: SwapQuote?, vultDiscountBps: Int, referralDiscountBps: Int) -> String {
+        let waivedBps = referralDiscountBps > 0 && appliesReferralDiscount(quote: quote)
+            ? min(vultDiscountBps, THORChainSwaps.referredAffiliateFeeRateBp)
+            : vultDiscountBps
+        let percentage = percentOffListFee(bps: waivedBps)
         guard let tier = VultDiscountTier.from(bpsDiscount: vultDiscountBps) else {
             return String(format: "swapVultDiscountFallback".localized, percentage)
         }
@@ -777,22 +757,6 @@ enum SwapCryptoLogic {
         String(
             format: "swapReferralDiscount".localized,
             percentOffListFee(bps: referralDiscountBps)
-        )
-    }
-
-    static func vultDiscount(
-        quote: SwapQuote?,
-        fromCoin: Coin,
-        toCoin: Coin,
-        feeCoin: Coin,
-        fromAmount: String,
-        vultDiscountBps: Int,
-        referralDiscountBps: Int
-    ) -> String {
-        vultDiscount(
-            quote: quote, fromCoin: fromCoin, toCoin: toCoin, feeCoin: feeCoin,
-            fromAmount: SwapAmountInput.parseToken(fromAmount) ?? .zero, vultDiscountBps: vultDiscountBps,
-            referralDiscountBps: referralDiscountBps
         )
     }
 
@@ -822,22 +786,6 @@ enum SwapCryptoLogic {
         fromCoin: Coin,
         toCoin: Coin,
         feeCoin: Coin,
-        fromAmount: String,
-        vultDiscountBps: Int,
-        referralDiscountBps: Int
-    ) -> String {
-        referralDiscount(
-            quote: quote, fromCoin: fromCoin, toCoin: toCoin, feeCoin: feeCoin,
-            fromAmount: SwapAmountInput.parseToken(fromAmount) ?? .zero, vultDiscountBps: vultDiscountBps,
-            referralDiscountBps: referralDiscountBps
-        )
-    }
-
-    static func referralDiscount(
-        quote: SwapQuote?,
-        fromCoin: Coin,
-        toCoin: Coin,
-        feeCoin: Coin,
         fromAmount: Decimal,
         vultDiscountBps: Int,
         referralDiscountBps: Int
@@ -852,22 +800,6 @@ enum SwapCryptoLogic {
             referralDiscountBps: referralDiscountBps
         )
         return formatDiscount(breakdown.referral)
-    }
-
-    static func affiliateDiscountBreakdown(
-        quote: SwapQuote?,
-        fromCoin: Coin,
-        toCoin: Coin,
-        feeCoin: Coin,
-        fromAmount: String,
-        vultDiscountBps: Int,
-        referralDiscountBps: Int
-    ) -> AffiliateDiscountBreakdown {
-        affiliateDiscountBreakdown(
-            quote: quote, fromCoin: fromCoin, toCoin: toCoin, feeCoin: feeCoin,
-            fromAmount: SwapAmountInput.parseToken(fromAmount) ?? .zero, vultDiscountBps: vultDiscountBps,
-            referralDiscountBps: referralDiscountBps
-        )
     }
 
     static func affiliateDiscountBreakdown(
@@ -896,16 +828,8 @@ enum SwapCryptoLogic {
             }
         }
 
-        let appliesReferralDiscount: Bool
-        switch quote {
-        case .thorchain, .thorchainChainnet, .thorchainStagenet:
-            appliesReferralDiscount = true
-        default:
-            appliesReferralDiscount = false
-        }
-
         let referral: Decimal
-        if appliesReferralDiscount {
+        if appliesReferralDiscount(quote: quote) {
             let appliedBps = max(0, min(referralDiscountBps, affiliateListFeeBps))
             referral = inputFiat * Decimal(appliedBps) / 10000
         } else {
@@ -924,12 +848,27 @@ enum SwapCryptoLogic {
         return AffiliateDiscountBreakdown(vult: vult, referral: referral)
     }
 
+    /// Only native THORChain routes carry the referrer, so only they apply the referral discount.
+    private static func appliesReferralDiscount(quote: SwapQuote?) -> Bool {
+        switch quote {
+        case .thorchain, .thorchainChainnet, .thorchainStagenet:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Same precision as the gross Vultisig Fee and Total Fee rows, so the rows subtract on screen.
     private static func formatDiscount(_ saving: Decimal) -> String {
         guard saving > 0 else { return .empty }
-        if saving < 0.01 {
-            return "-< " + "0.01".formatToFiat(includeCurrencySymbol: true)
-        }
-        return "-" + saving.formatToFiat(includeCurrencySymbol: true)
+        return "-" + saving.formatToFiatForFee(includeCurrencySymbol: true)
+    }
+
+    /// SwapKit folds the affiliate fee into its quoted rate, so there is no
+    /// Vultisig Fee amount for a discount row to subtract from.
+    static func showsDiscountAmounts(quote: SwapQuote?) -> Bool {
+        if case .swapkit = quote { return false }
+        return true
     }
 
     // MARK: - Price impact
@@ -942,22 +881,22 @@ enum SwapCryptoLogic {
     /// `slippage_bps`) so the two verify screens cannot drift in wording or
     /// quality band. `.empty` for an unknown impact — callers hide the row.
     static func priceImpactString(impact: Decimal?) -> String {
-        guard let impact else { return .empty }
-        // THORChain returns positive slippage bps; we negate for consistent display.
-        let displayImpact = -impact
+        guard let roundedPercent = roundedDisplayPriceImpactPercent(impact) else { return .empty }
         let formatter = NumberFormatter()
-        formatter.numberStyle = .percent
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.numberStyle = .decimal
         formatter.maximumFractionDigits = 2
         formatter.minimumFractionDigits = 2
-        formatter.positivePrefix = "+"
+        formatter.positivePrefix = roundedPercent > 0 ? "+" : ""
         formatter.negativePrefix = "-"
-        guard let string = formatter.string(from: NSDecimalNumber(decimal: displayImpact)) else { return .empty }
+        guard let formatted = formatter.string(from: NSDecimalNumber(decimal: roundedPercent)) else { return .empty }
+        let string = "\(formatted)%"
 
         // Three-tier quality rating aligned with `priceImpactColor`'s bands so
         // the label and color always agree (Good / Average / High).
-        if displayImpact > -0.01 {
+        if roundedPercent > -1 {
             return "\(string) (\("swap.price_impact.good".localized))"
-        } else if displayImpact > -0.03 {
+        } else if roundedPercent > -3 {
             return "\(string) (\("swap.price_impact.average".localized))"
         } else {
             return "\(string) (\("swap.price_impact.high".localized))"
@@ -970,16 +909,23 @@ enum SwapCryptoLogic {
 
     /// Colour bands for `priceImpactString(impact:)`, shared for the same reason.
     static func priceImpactColor(impact: Decimal?) -> Color {
-        guard let impact else { return Theme.colors.textSecondary }
-        let displayImpact = -impact
+        guard let roundedPercent = roundedDisplayPriceImpactPercent(impact) else { return Theme.colors.textSecondary }
 
-        if displayImpact > -0.01 {
+        if roundedPercent > -1 {
             return Theme.colors.alertSuccess
-        } else if displayImpact > -0.03 {
+        } else if roundedPercent > -3 {
             return Theme.colors.alertWarning
         } else {
             return Theme.colors.alertError
         }
+    }
+
+    private static func roundedDisplayPriceImpactPercent(_ impact: Decimal?) -> Decimal? {
+        guard let impact, !impact.isNaN else { return nil }
+        var scaled = (-impact) * 100
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &scaled, 2, .plain)
+        return rounded == 0 ? 0 : rounded
     }
 
     // MARK: - Progress link
@@ -1025,17 +971,7 @@ enum SwapCryptoLogic {
 
     /// Returns the specific balance error, or nil if balance is sufficient.
     /// Differentiates between insufficient token balance and insufficient gas.
-    static func balanceError(fromCoin: Coin, feeCoin: Coin, fromAmount: String, fee: BigInt) -> Errors? {
-        balanceError(fromCoin: fromCoin, feeCoin: feeCoin, amount: fromAmount.toDecimal(), fee: fee)
-    }
-
-    /// The same rule, entered with an amount that is already a `Decimal`.
-    ///
-    /// The limit form holds its sell amount as a `BigInt` in the source coin's
-    /// base units, so routing it through the `String` entry point above would
-    /// format it and immediately re-parse it through a locale-aware parser for
-    /// nothing. Both swap tabs therefore share ONE affordability rule — there is
-    /// no second implementation to drift.
+    /// Both swap tabs share this one rule, entered with the parsed `Decimal`.
     static func balanceError(fromCoin: Coin, feeCoin: Coin, amount: Decimal, fee: BigInt) -> Errors? {
         let fromFee = feeCoin.decimal(for: fee)
         let fromBalance = fromCoin.balanceDecimal

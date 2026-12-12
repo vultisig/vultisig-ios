@@ -111,8 +111,6 @@ extension Coin {
             return [.lifi, .oneinch(chain), .kyberswap(chain)]
         case .zksync:
             return [.oneinch(chain), .lifi] // KyberSwap not supported on zkSync
-        case .blast:
-            return [.lifi] // KyberSwap not supported on Blast
         case .thorChain:
             return [.thorchain, .mayachain]
         case .thorChainChainnet:
@@ -162,9 +160,9 @@ extension Coin {
         case .zcash:
             // Tier 1 L1 source — `.swapkit` enables ZEC↔EVM / ZEC↔SOL routes
             // via NEAR Intents. Transparent-only by hard MPC constraint
-            // (Vultisig can't manage shielded keys). Sapling-v4 PSBT signed
-            // through `SwapKitZcashSigner` with ZIP-243 sighash via
-            // WalletCore `CoinType.zcash`. THORChain routes ZEC natively
+            // (Vultisig can't manage shielded keys). v5 PSBT signed
+            // through `SwapKitZcashSigner` with ZIP-244 sighash via
+            // `ZcashSigner`. THORChain routes ZEC natively
             // (OP_RETURN memo to the inbound vault) via `UTXOChainsHelper`.
             return [.thorchain, .mayachain]
         case .ripple:
@@ -184,7 +182,7 @@ extension Coin {
             // 1inch live-confirmed on 4663: /quote and /swap return executable
             // calldata to its deployed router (0x5a70…89c7).
             return [.oneinch(chain), .lifi, .kyberswap(chain)]
-        case .polkadot, .dydx, .kujira, .osmosis, .terra, .terraClassic, .noble, .akash, .ethereumSepolia, .sei, .qbtc, .bittensor, .near:
+        case .polkadot, .dydx, .kujira, .blast, .osmosis, .terra, .terraClassic, .noble, .akash, .ethereumSepolia, .sei, .qbtc, .bittensor, .near:
             return []
         }
     }

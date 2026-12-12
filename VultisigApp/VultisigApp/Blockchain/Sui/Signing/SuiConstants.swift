@@ -40,6 +40,17 @@ enum SuiConstants {
     /// covering object survives a re-estimated gas budget.
     static let gasCandidateObjectCount = 5
 
+    /// Network minimum gas budget, in MIST.
+    static let minimumGasBudget = BigInt(2000)
+
+    /// Simulated cost plus a 15% margin, floored at the network minimum.
+    static func gasBudget(computationCost: BigInt, storageCost: BigInt) -> BigInt {
+        max(((computationCost + storageCost) * 115) / 100, minimumGasBudget)
+    }
+
+    /// Budget used when the simulation is unavailable: the default plus 15%.
+    static let fallbackGasBudget = (defaultGasBudget * 115) / 100
+
     /// Keep the final payload at least as well funded as the transaction that was
     /// priced during the dry run. A lower refined budget must not remove objects
     /// that were present in the simulated input set.
@@ -348,6 +359,24 @@ enum SuiCoinType {
         guard selectGasObject(coins, gasBudget: gasBudget) != nil else {
             throw SuiSpendableCoinError.tokenSelectionCannotCoverGas
         }
+    }
+
+    /// Whether `validateSpendablePayloadCoins` accepts the set, i.e. the
+    /// coin-object `PaySui` / `Pay` path can fund the send.
+    static func coversSpendable(
+        _ coins: [[String: String]],
+        isNativeToken: Bool,
+        contractAddress: String,
+        amount: BigInt,
+        gasBudget: BigInt
+    ) -> Bool {
+        (try? validateSpendablePayloadCoins(
+            coins,
+            isNativeToken: isNativeToken,
+            contractAddress: contractAddress,
+            amount: amount,
+            gasBudget: gasBudget
+        )) != nil
     }
 
     /// Selects the native SUI coin object that pays gas for a token

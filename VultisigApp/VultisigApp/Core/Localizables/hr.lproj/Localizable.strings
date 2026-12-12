@@ -16,9 +16,15 @@
 "addFolder" = "Dodaj mapu";
 "addFriendsReferral" = "Dodajte preporuku prijatelja";
 "addingToken" = "Dodavanje tokena";
+"addLpAmountBelowMinimum" = "THORChain ne priznaje depozite manje od %@.";
+"addLpChecksUnavailable" = "Nije moguće potvrditi da će THORChain prihvatiti ovaj depozit. Pokušajte ponovno.";
 "addLpDestinationUnavailable" = "Nije moguće utvrditi odredište uplate. Pokušajte ponovno.";
 "addLpNoDepositablePools" = "Nijedan pool ovog lanca ne sadrži imovinu iz ovog trezora.";
+"addLpPendingAddressMismatch" = "Depozit na čekanju u %@ čeka druge adrese, pa bi THORChain vratio ovaj depozit.";
+"addLpPoolDepositsPaused" = "Depoziti u pool %@ pauzirani su na THORChainu. Pokušajte kasnije.";
 "addLpPoolTitle" = "Pool";
+"addLpPositionHasNoAssetAddress" = "Vaša pozicija u %@ nema uparenu adresu imovine, pa bi THORChain vratio ovaj depozit.";
+"addLpPositionPairedElsewhere" = "Vaša pozicija u %@ uparena je s drugom adresom imovine, pa bi THORChain vratio ovaj depozit.";
 "addLpSelectPool" = "Odaberi pool";
 "addMemo" = "Dodaj MEMO";
 "addNewChainToVault1" = "Želite li dodati ";
@@ -90,6 +96,7 @@
 "available" = "Dostupno";
 "availableLPUnits" = "Dostupne LP Jedinice";
 "availableNodes" = "Dostupni Čvorovi";
+"back" = "Natrag";
 "backup" = "Sigurnosna kopija";
 "backupBannerSubtitle" = "Zatraži potpuno skrbništvo nad trezorom";
 "backupBannerTitle" = "Napravite sigurnosnu kopiju svog trezora";
@@ -269,6 +276,8 @@
 "copyContractAddress" = "Kopiraj adresu ugovora";
 "copyLink" = "Kopiraj poveznicu";
 "correctAmountCheck" = "Iznos je točan";
+"cosmosPartialSummaryTitle" = "Upozorenje";
+"cosmosPartialSummaryWarning" = "Dio ovog zahtjeva nije sažet ovdje. Provjerite cijelu transakciju u nastavku.";
 "cosmosStakingActionClaim" = "Preuzmi";
 "cosmosStakingActionDelegate" = "Uloži";
 "cosmosStakingActionRedelegate" = "Premjesti";
@@ -312,6 +321,7 @@
 "cosmosStakingValidatorCommission" = "Provizija";
 "cosmosStakingValidatorJailed" = "Zatvoren";
 "cosmosStakingValidatorPicker" = "Validator";
+"cosmosTransaction" = "Cosmos transakcija";
 "costs" = "Troškovi";
 "createFolder" = "Kreiraj mapu";
 "createNewVault" = "Stvori novi trezor";
@@ -411,6 +421,7 @@
 "doneVerbRedelegated" = "Ponovno delegirano";
 "doneVerbRemovedLiquidity" = "Uklonjena likvidnost";
 "doneVerbSent" = "Poslano";
+"doneVerbSigned" = "Potpisano";
 "doneVerbStaked" = "Stakano";
 "doneVerbSwitched" = "Prebačeno";
 "doneVerbUnbonded" = "Odvezano";
@@ -529,6 +540,8 @@
 "fastModeTitle" = "FAST";
 "fastSetUp" = "Brza postavka";
 "fastSign" = "Brzo potpisivanje";
+"fastVaultAlreadyExistsDescription" = "Fast Vault za ovu početnu frazu već postoji na poslužitelju. Vratite se i obnovite postojeći trezor ili odaberite Secure Vault za novo MPC postavljanje.";
+"fastVaultAlreadyExistsTitle" = "Fast Vault već postoji";
 "fastVaultRegistrationFailed" = "Registracija na Vultiserver nije uspjela. Molimo pokušajte ponovno.";
 "fastVaultSecureTextDescription" = "Potreban je samo 1 uređaj\nPohranite manja sredstva za brze radnje\nVultiserver trenutačno supotpisuje";
 "fee" = "Naknada";
@@ -691,8 +704,8 @@
 "joinSend" = "Pridruži se Slanju";
 "joinSwap" = "Pridruži se Zamjeni";
 "joinTransactionSigning" = "Pridružite se potpisivanju transakcija";
-"kaminoBannerSubtitle" = "Počnite zarađivati uz Kamino";
-"kaminoBannerTitle" = "Novo na Solani";
+"kaminoBannerSubtitle" = "Neka neiskorišteni USDC radi za vas";
+"kaminoBannerTitle" = "Uz Kamino";
 "kaminoDepositMinimum" = "Minimalni polog je %@ %@.";
 "kaminoDepositMissingCoin" = "Dodajte %@ na Solani u svoj trezor prije polaganja.";
 "kaminoDepositTitle" = "Položi";
@@ -708,6 +721,9 @@
 "kaminoEarnWithdraw" = "Podigni";
 "kaminoErrorVaultMetadataMismatch" = "Kamino je prijavio %1$@ kao %2$@; ovaj vault ima %3$@";
 "kaminoErrorVaultNotInRegistry" = "Vault %@ nije onaj s kojim ova aplikacija posluje";
+"kaminoInsufficientSol" = "Nema dovoljno SOL-a. Dodajte SOL u svoj trezor i pokušajte ponovno.";
+"kaminoInsufficientSolAmounts" = "Nema dovoljno SOL-a. Ovaj polog treba oko %1$@ SOL; vaš trezor ima %2$@ SOL.";
+"kaminoInsufficientToken" = "Nema dovoljno %@.";
 "kaminoLoadFailed" = "Ovaj trezor nije moguće učitati: %@";
 "kaminoPayerBalanceUnavailable" = "Solana nije prijavila trošak ove transakcije pa se maksimum ne može izračunati.";
 "kaminoSimulationFailed" = "Ova transakcija bi na Solani propala: %@";
@@ -929,8 +945,6 @@
 "loadingSecuredAssets" = "Učitavanje osigurane imovine...";
 "localModeWaitingOnDevices" = "Lokalni način, čekanje na uređaje...";
 "lockAfterTitle" = "Zaključaj nakon";
-"lockTime" = "Vrijeme zaključavanja";
-"lockTimeSubtitle" = "Postavite vrijeme do automatskog zaključavanja aplikacije";
 "loginUsingFaceID" = "Prijava pomoću Face ID";
 "loginUsingOpticID" = "Prijava pomoću Optic ID-a";
 "loginUsingTouchID" = "Prijava pomoću Touch ID-a";
@@ -1185,6 +1199,8 @@
 "passwordIsRequired" = "Potrebna je lozinka.";
 "passwordMismatch" = "Lozinke se ne podudaraju";
 "paste" = "Zalijepi";
+"payoutAsset" = "Imovina isplate";
+"payoutPercentage" = "Postotak isplate";
 "peerDiscoveryInfoDescription" = "Na drugom uređaju otvorite aplikaciju i dodirnite \"Skeniraj QR\" za povezivanje.";
 "peerDiscoveryInfoTitle" = "Skenirajte QR na svojim drugim uređajima";
 "peerDiscoveryScanDeviceDisclaimer" = "Skenirajte QR kod s drugim uređajem. Preporučena je konfiguracija s 3 uređaja, 2 su dovoljna.";
@@ -1309,7 +1325,7 @@
 "referralOnboardingTitle1" = "Kreirajte svoj referalni kod";
 "referralOnboardingTitle2" = "Podijelite s prijateljima";
 "referralOnboardingTitle3" = "Automatski ostvarite nagrade od 10 bps naknada";
-"referralOnboardingTitle4" = "Upotrijebite referalni kod – uštedite 5 bps";
+"referralOnboardingTitle4" = "Upotrijebite referalni kod – uštedite 10%";
 "referralProgram" = "Referalni program";
 "referralProgramTooltipDescription" = "Program preporuka odnosi se na THORChain zamjene i djeluje na principu najboljeg truda. Za korištenje Vultisig preporuke, morate registrirati THORName. Naknada za registraciju iznosi 10 RUNE plus 1 RUNE godišnje, plaća se THORChain mreži.";
 "referralRewardsBannerSubtitle" = "Dodajte svoj kod preporuke";
@@ -1346,6 +1362,10 @@
 "reviewYourVaultDevices" = "Pregledajte uređaje svog trezora";
 "rewardHistoryNodeAddress" = "Čvor: %@";
 "rewardHistoryUnavailable" = "Povijest Nagrada Nedostupna";
+"rewardsPayout" = "Isplata nagrada";
+"rewardsPayoutCaption" = "%d%% tvojih nagrada od bonda se isplaćuje. Ostatak se dodaje tvom vezanom iznosu.";
+"rewardsPayoutCaptionNone" = "Sve tvoje nagrade od bonda dodaju se tvom vezanom iznosu.";
+"rewardsPayoutDescription" = "Primi dio nagrada od bonda kao isplatu u RUNE.";
 "rippleCustomTokenInvalidFormat" = "Unesite XRP token kao currency.issuer — kod tokena (npr. USD ili SOLO), a zatim adresu izdavatelja.";
 "rippleFieldAmount" = "Iznos";
 "rippleFieldDeliverMin" = "Deliver Min";
@@ -1521,6 +1541,7 @@
 "signer" = "Potpisnik";
 "signFasterThanEverBefore" = "Potpiši brže nego ikad prije";
 "signingErrorTryAgain" = "Greška pri potpisivanju";
+"signingManyInputsNotice" = "Potpisivanje ulaza: %d. To traje dulje nego inače.";
 "signingMethod" = "Metoda potpisa";
 "signingTransaction" = "Potpisivanje transakcije";
 "signTransaction" = "Potpiši transakciju";
@@ -1589,6 +1610,7 @@
 "success" = "Uspjeh";
 "successful" = "Uspješno";
 "successfully" = "uspješno";
+"suiGasEstimateUnsettledError" = "Procjena mrežne naknade stalno se mijenjala. Pričekajte trenutak i pokušajte ponovno.";
 "suiMergeInto" = "Spoji u";
 "suiMutable" = "Promjenjivo";
 "suiObjectsTo" = "Objekti za";
@@ -1671,7 +1693,7 @@
 "swapKitErrorUnableToBuildTransaction" = "Ova ruta trenutno nije dostupna, pokušajte s drugim pružateljem";
 "swapKitErrorUnsupportedShieldedTransaction" = "Vultisig ne može potpisati zaštićene Zcash transakcije";
 "swapKitErrorUnsupportedTxType" = "SwapKit txType %@ još nije podržan na iOS-u";
-"swapKitErrorUnsupportedZcashVersion" = "Nepodržana verzija Zcash transakcije (verzija %1$@, grupa %2$@) — samo Sapling v4 se može potpisati";
+"swapKitErrorUnsupportedZcashVersion" = "Nepodržana verzija Zcash transakcije (verzija %1$@, grupa %2$@) — samo v5 (NU5) se može potpisati";
 "swapKitStatusFailedReason" = "Zamjena nije uspjela na SwapKit pratiocu";
 "swapKitStatusRefundedReason" = "Zamjena je vraćena na vašu izvornu adresu";
 "swapKitViewOnTracker" = "Pogledaj na SwapKit Trackeru";
@@ -1724,6 +1746,7 @@
 "tonStakingSelectPool" = "Odaberi Pool";
 "tonUnstakeFullWithdrawalNotice" = "TON nominatorski poolovi podržavaju samo potpuno povlačenje. Cijeli vaš ulog bit će povučen.";
 "tonWithdrawalPendingMessage" = "Povlačenje u tijeku. Vaš %@ bit će otključan oko %@.";
+"tonWithdrawalPendingNoDateMessage" = "Povlačenje u tijeku. Vaš %@ zaključan je dok ne završi.";
 "totalFee" = "Ukupna naknada";
 "totalRewardsEarned" = "Ukupno Zarađene Nagrade";
 "touchIDUnlockTitle" = "Otključavanje Touch ID-jem";

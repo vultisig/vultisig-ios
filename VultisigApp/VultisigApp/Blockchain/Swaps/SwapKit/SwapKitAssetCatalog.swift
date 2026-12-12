@@ -46,6 +46,11 @@ struct SwapKitAssetKey: Hashable, Sendable {
 struct SwapKitAssetCatalogSnapshot: Sendable {
     let buckets: [Chain: DestinationTokenBucket]
     let identifiers: [SwapKitAssetKey: Set<String>]
+    /// The uppercased providers whose catalogue lists each asset.
+    let providers: [SwapKitAssetKey: Set<String>]
+    /// The chain ids each provider whose catalogue could not be read enables:
+    /// `providers` may be missing such a provider for a pair on those chains.
+    let unreadProviderChainIds: [Set<String>]
 }
 
 actor SwapKitAssetCatalog {
@@ -90,6 +95,28 @@ actor SwapKitAssetCatalog {
             return nil
         }
         return Self.preferredIdentifier(from: identifiers, for: key)
+    }
+
+    /// Whether one provider lists both assets. SwapKit answers a bare 404
+    /// `noRoutesFound` both for an amount under the provider minimum and for
+    /// a pair no provider routes; only a shared provider makes it the former.
+    /// Fails open (true) without a snapshot or when an unread provider enables
+    /// both chains, so the error reads as "amount too small" rather than a
+    /// misleading "no route".
+    func sharesProvider(
+        _ from: SwapKitAssetKey,
+        _ to: SwapKitAssetKey,
+        now: Date = Date()
+    ) async -> Bool {
+        guard let catalog = await ensureSnapshot(now: now, forceRefresh: false) else {
+            return true
+        }
+        let fromId = SwapKitChainIDMapper.swapKitChainId(for: from.chain)
+        let toId = SwapKitChainIDMapper.swapKitChainId(for: to.chain)
+        if catalog.unreadProviderChainIds.contains(where: { $0.contains(fromId) && $0.contains(toId) }) {
+            return true
+        }
+        return !(catalog.providers[from] ?? []).isDisjoint(with: catalog.providers[to] ?? [])
     }
 
     func setSnapshot(
@@ -149,7 +176,7 @@ actor SwapKitAssetCatalog {
             .sorted()
         guard !providerNames.isEmpty else {
             logger.info("[swapkit-tokens] no eligible providers after THORChain/Maya filter")
-            return SwapKitAssetCatalogSnapshot(buckets: [:], identifiers: [:])
+            return SwapKitAssetCatalogSnapshot(buckets: [:], identifiers: [:], providers: [:], unreadProviderChainIds: [])
         }
 
         let fetched = await withTaskGroup(of: SwapKitTokensResponse?.self) { group in
@@ -166,7 +193,11 @@ actor SwapKitAssetCatalog {
             }
             return collected
         }
-        return buildSnapshot(responses: fetched)
+        let readNames = Set(fetched.map { $0.provider.uppercased() })
+        let unreadProviderChainIds = allProviders
+            .filter { providerNames.contains($0.provider.uppercased()) && !readNames.contains($0.provider.uppercased()) }
+            .map { Set($0.enabledChainIds) }
+        return buildSnapshot(responses: fetched, unreadProviderChainIds: unreadProviderChainIds)
     }
 
     private static func fetchTokens(
@@ -186,17 +217,20 @@ actor SwapKitAssetCatalog {
     }
 
     nonisolated static func buildSnapshot(
-        responses: [SwapKitTokensResponse]
+        responses: [SwapKitTokensResponse],
+        unreadProviderChainIds: [Set<String>]
     ) -> SwapKitAssetCatalogSnapshot {
         var byChainTokens: [Chain: [CoinMeta]] = [:]
         var byChainIdentifiers: [Chain: Set<String>] = [:]
         var assetIdentifiers: [SwapKitAssetKey: Set<String>] = [:]
+        var assetProviders: [SwapKitAssetKey: Set<String>] = [:]
 
         for response in responses {
             for token in response.tokens {
                 guard let coinMeta = token.toCoinMeta() else { continue }
                 let key = SwapKitAssetKey(coinMeta: coinMeta)
                 assetIdentifiers[key, default: []].insert(token.identifier)
+                assetProviders[key, default: []].insert(response.provider.uppercased())
 
                 let chain = coinMeta.chain
                 var seen = byChainIdentifiers[chain] ?? []
@@ -217,7 +251,9 @@ actor SwapKitAssetCatalog {
         }
         return SwapKitAssetCatalogSnapshot(
             buckets: buckets,
-            identifiers: assetIdentifiers
+            identifiers: assetIdentifiers,
+            providers: assetProviders,
+            unreadProviderChainIds: unreadProviderChainIds
         )
     }
 

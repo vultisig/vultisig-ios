@@ -125,70 +125,58 @@ extension MayaChainAPIService {
         )
     }
 
-    /// This bond address's share of the award paid at each of the vault's
-    /// last `limit` churns, newest first. Mirrors
-    /// `THORChainAPIService.getBondRewardHistory` — see it for the
-    /// batched-stop-at-first-gap and caching rationale.
+    /// This bond address's share of the award paid at each of the node's
+    /// newest `limit` churns, newest first. Mirrors
+    /// `THORChainAPIService.getBondRewardHistory`.
     func getBondRewardHistory(
         nodeAddress: String,
         myBondAddress: String,
-        limit: Int = BondRewardHistoryConfig.limit
+        limit: Int = .max,
+        known: [Int: BondRewardHistoryEntry] = [:],
+        now: Date = Date()
     ) async throws -> [BondRewardHistoryEntry] {
-        let churns = try await getChurns()
-        let recentChurns = churns
-            .sorted { (Int($0.height) ?? 0) > (Int($1.height) ?? 0) }
-            .prefix(limit)
-
-        let queries: [(height: Int, date: Date)] = recentChurns.compactMap { churn in
-            guard
-                let churnHeight = Int(churn.height),
-                let dateNanos = Double(churn.date)
-            else { return nil }
-            return (height: churnHeight - 1, date: Date(timeIntervalSince1970: dateNanos / 1_000_000_000))
+        let unbondHeights: @Sendable (Int, Int?) async throws -> [Int] = { fromHeight, belowHeight in
+            try await self.getUnbondHeights(
+                bondAddress: myBondAddress,
+                nodeAddress: nodeAddress,
+                fromHeight: fromHeight,
+                belowHeight: belowHeight
+            )
         }
-
-        var entries: [BondRewardHistoryEntry] = []
-        for batch in queries.chunked(into: BondRewardHistoryConfig.concurrency) {
-            // See the identical comment in THORChainAPIService.getBondRewardHistory.
-            try Task.checkCancellation()
-
-            let batchResults = try await withBoundedConcurrency(
-                batch,
-                maxConcurrent: BondRewardHistoryConfig.concurrency
-            ) { query -> BondRewardHistoryQueryResult in
-                do {
-                    let node = try await self.getNodeDetails(nodeAddress: nodeAddress, height: query.height)
-                    guard let share = BondRewardMath.share(
-                        providers: node.bondProviders.providers.map { ($0.bondAddress, $0.totalBond) },
-                        nodeOperatorFeeBps: Decimal(string: node.bondProviders.nodeOperatorFee) ?? 0,
-                        currentAward: Decimal(string: node.currentAward) ?? 0,
-                        myBondAddress: myBondAddress
-                    ) else {
-                        return .notAProvider
-                    }
-                    return .found(BondRewardHistoryEntry(churnHeight: query.height + 1, churnDate: query.date, amount: share.myAward))
-                } catch {
-                    return .failed(error)
+        return try await BondRewardHistoryWalker.walk(
+            churns: try await getChurns(),
+            limit: limit,
+            known: known,
+            now: now,
+            unbondHeights: unbondHeights
+        ) { height, date in
+            do {
+                let node = try await self.getNodeDetails(nodeAddress: nodeAddress, height: height)
+                guard let share = BondRewardMath.share(
+                    providers: node.bondProviders.providers.map { ($0.bondAddress, $0.totalBond) },
+                    nodeOperatorFeeBps: Decimal(string: node.bondProviders.nodeOperatorFee) ?? 0,
+                    currentAward: Decimal(string: node.currentAward) ?? 0,
+                    myBondAddress: myBondAddress
+                ) else {
+                    return .notAProvider
                 }
-            }
-
-            for result in batchResults {
-                switch result {
-                case .found(let entry):
-                    entries.append(entry)
-                case .notAProvider:
-                    // See the identical comment in THORChainAPIService.getBondRewardHistory.
-                    try Task.checkCancellation()
-                    return entries
-                case .failed(let error):
-                    // See the identical comment in THORChainAPIService.getBondRewardHistory.
-                    throw error
-                }
+                return .found(BondRewardHistoryEntry(churnHeight: height + 1, churnDate: date, amount: share.myAward))
+            } catch {
+                return .failed(error)
             }
         }
-        // See the identical comment in THORChainAPIService.getBondRewardHistory.
-        try Task.checkCancellation()
-        return entries
+    }
+
+    /// The heights, from `fromHeight` up to but not including `belowHeight` (unbounded when
+    /// `nil`), at which `bondAddress` unbonded from `nodeAddress`,
+    /// by itself or by the node operator. Read by node: Midgard does not index the
+    /// provider named in an operator's unbond memo.
+    func getUnbondHeights(bondAddress: String, nodeAddress: String, fromHeight: Int, belowHeight: Int?) async throws -> [Int] {
+        let response = try await httpClient.request(
+            MayaChainBondsAPI.getUnbondActions(nodeAddress: nodeAddress, fromHeight: fromHeight, belowHeight: belowHeight),
+            responseType: MidgardUnbondActions.self
+        )
+        return try response.data.heights(of: bondAddress, onNode: nodeAddress)
     }
 
     /// Estimate next churn ETA for MayaChain

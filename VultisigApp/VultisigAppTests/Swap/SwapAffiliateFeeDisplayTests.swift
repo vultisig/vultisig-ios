@@ -105,12 +105,12 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
 
         for (tier, expectedLabel) in expectedLabels {
             XCTAssertEqual(
-                SwapCryptoLogic.vultDiscountLabel(vultDiscountBps: tier.bpsDiscount),
+                SwapCryptoLogic.vultDiscountLabel(quote: nil, vultDiscountBps: tier.bpsDiscount, referralDiscountBps: 0),
                 expectedLabel
             )
         }
         XCTAssertEqual(
-            SwapCryptoLogic.vultDiscountLabel(vultDiscountBps: 15),
+            SwapCryptoLogic.vultDiscountLabel(quote: nil, vultDiscountBps: 15, referralDiscountBps: 0),
             "VULT: 30%"
         )
         XCTAssertEqual(
@@ -126,7 +126,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
 
         let breakdown = SwapCryptoLogic.affiliateDiscountBreakdown(
             quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc,
-            fromAmount: "1", vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
+            fromAmount: 1, vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
             referralDiscountBps: 0
         )
         let net = SwapCryptoLogic.affiliateFeeFiat(quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc)
@@ -137,7 +137,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         XCTAssertEqual(
             SwapCryptoLogic.baseAffiliateFee(
                 quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc,
-                fromAmount: "1", vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
+                fromAmount: 1, vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
                 referralDiscountBps: 0
             ),
             Decimal(5).formatToFiat(includeCurrencySymbol: true)
@@ -150,7 +150,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         let quote = makeOneInchQuote(swapFee: "3000")
         let breakdown = SwapCryptoLogic.affiliateDiscountBreakdown(
             quote: quote, fromCoin: eth, toCoin: eth, feeCoin: eth,
-            fromAmount: "1", vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
+            fromAmount: 1, vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
             referralDiscountBps: 5
         )
         let net = SwapCryptoLogic.affiliateFeeFiat(quote: quote, fromCoin: eth, toCoin: eth, feeCoin: eth)
@@ -168,7 +168,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         let quote = makeJupiterQuote(platformFee: 0, feeOnInput: false)
         let breakdown = SwapCryptoLogic.affiliateDiscountBreakdown(
             quote: quote, fromCoin: sol, toCoin: usdc, feeCoin: sol,
-            fromAmount: "1", vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
+            fromAmount: 1, vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
             referralDiscountBps: 5
         )
 
@@ -183,7 +183,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         XCTAssertEqual(
             SwapCryptoLogic.baseAffiliateFee(
                 quote: quote, fromCoin: sol, toCoin: usdc, feeCoin: sol,
-                fromAmount: "1", vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
+                fromAmount: 1, vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
                 referralDiscountBps: 5
             ),
             Decimal(0).formatToFiat(includeCurrencySymbol: true)
@@ -196,7 +196,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         let quote = SwapQuote.thorchain(makeThorQuote(affiliate: "250000"))
         let breakdown = SwapCryptoLogic.affiliateDiscountBreakdown(
             quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc,
-            fromAmount: "1", vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
+            fromAmount: 1, vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
             referralDiscountBps: 5
         )
         let net = SwapCryptoLogic.affiliateFeeFiat(quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc)
@@ -213,14 +213,14 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         let quote = SwapQuote.thorchain(makeThorQuote(affiliate: "500000"))
         let breakdown = SwapCryptoLogic.affiliateDiscountBreakdown(
             quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc,
-            fromAmount: "1", vultDiscountBps: 0, referralDiscountBps: 0
+            fromAmount: 1, vultDiscountBps: 0, referralDiscountBps: 0
         )
 
         XCTAssertEqual(breakdown, .init(vult: 0, referral: 0))
         XCTAssertEqual(
             SwapCryptoLogic.baseAffiliateFee(
                 quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc,
-                fromAmount: "1", vultDiscountBps: 0, referralDiscountBps: 0
+                fromAmount: 1, vultDiscountBps: 0, referralDiscountBps: 0
             ),
             Decimal(5).formatToFiat(includeCurrencySymbol: true)
         )
@@ -232,7 +232,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         let quote = SwapQuote.thorchain(makeThorQuote(affiliate: "0"))
         let breakdown = SwapCryptoLogic.affiliateDiscountBreakdown(
             quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc,
-            fromAmount: "1", vultDiscountBps: Int.max, referralDiscountBps: 0
+            fromAmount: 1, vultDiscountBps: Int.max, referralDiscountBps: 0
         )
 
         XCTAssertEqual(breakdown.vult, 5)
@@ -240,7 +240,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         XCTAssertEqual(
             SwapCryptoLogic.baseAffiliateFee(
                 quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc,
-                fromAmount: "1", vultDiscountBps: Int.max, referralDiscountBps: 5
+                fromAmount: 1, vultDiscountBps: Int.max, referralDiscountBps: 5
             ),
             Decimal(5).formatToFiat(includeCurrencySymbol: true)
         )
@@ -252,7 +252,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         let quote = SwapQuote.thorchain(makeThorQuote(affiliate: "100000"))
         let breakdown = SwapCryptoLogic.affiliateDiscountBreakdown(
             quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc,
-            fromAmount: "1", vultDiscountBps: Int.max, referralDiscountBps: 5
+            fromAmount: 1, vultDiscountBps: Int.max, referralDiscountBps: 5
         )
         let net = SwapCryptoLogic.affiliateFeeFiat(quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc)
 
@@ -267,15 +267,15 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         setPrice(1000, for: btc)
         let thor = SwapCryptoLogic.affiliateDiscountBreakdown(
             quote: .thorchain(makeThorQuote()), fromCoin: btc, toCoin: btc, feeCoin: btc,
-            fromAmount: "1", vultDiscountBps: 0, referralDiscountBps: 5
+            fromAmount: 1, vultDiscountBps: 0, referralDiscountBps: 5
         )
         let maya = SwapCryptoLogic.affiliateDiscountBreakdown(
             quote: .mayachain(makeThorQuote()), fromCoin: btc, toCoin: btc, feeCoin: btc,
-            fromAmount: "1", vultDiscountBps: 0, referralDiscountBps: 5
+            fromAmount: 1, vultDiscountBps: 0, referralDiscountBps: 5
         )
         let swapKit = SwapCryptoLogic.affiliateDiscountBreakdown(
             quote: makeSwapKitQuote(), fromCoin: btc, toCoin: btc, feeCoin: btc,
-            fromAmount: "1", vultDiscountBps: 0, referralDiscountBps: 5
+            fromAmount: 1, vultDiscountBps: 0, referralDiscountBps: 5
         )
 
         XCTAssertEqual(thor.referral, Decimal(string: "0.5") ?? 0)
@@ -288,7 +288,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         let quote = makeJupiterQuote(platformFee: 0, feeOnInput: true)
         let breakdown = SwapCryptoLogic.affiliateDiscountBreakdown(
             quote: quote, fromCoin: sol, toCoin: sol, feeCoin: sol,
-            fromAmount: "1", vultDiscountBps: 20, referralDiscountBps: 5
+            fromAmount: 1, vultDiscountBps: 20, referralDiscountBps: 5
         )
 
         XCTAssertEqual(breakdown, .init(vult: 0, referral: 0))
@@ -304,7 +304,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         let quote = SwapQuote.thorchain(makeThorQuote(affiliate: "1000000", outbound: "0", total: "9000000"))
         let value = SwapCryptoLogic.baseAffiliateFee(
             quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc,
-            fromAmount: "1", vultDiscountBps: 0, referralDiscountBps: 0
+            fromAmount: 1, vultDiscountBps: 0, referralDiscountBps: 0
         )
         XCTAssertEqual(value, Decimal(10).formatToFiat(includeCurrencySymbol: true))
         XCTAssertNotEqual(value, Decimal(90).formatToFiat(includeCurrencySymbol: true))
@@ -318,7 +318,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         let quote = SwapQuote.thorchain(makeThorQuote(affiliate: "0", outbound: "0", total: "0"))
         let value = SwapCryptoLogic.baseAffiliateFee(
             quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc,
-            fromAmount: "1", vultDiscountBps: Int.max, referralDiscountBps: 0
+            fromAmount: 1, vultDiscountBps: Int.max, referralDiscountBps: 0
         )
         XCTAssertFalse(value.isEmpty)
         XCTAssertEqual(value, Decimal(5).formatToFiat(includeCurrencySymbol: true))
@@ -328,7 +328,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         let btc = makeCoin(.bitcoin, ticker: "BTCSK2", decimals: 8, isNative: true)
         let value = SwapCryptoLogic.baseAffiliateFee(
             quote: makeSwapKitQuote(), fromCoin: btc, toCoin: btc, feeCoin: btc,
-            fromAmount: "1", vultDiscountBps: 0, referralDiscountBps: 0
+            fromAmount: 1, vultDiscountBps: 0, referralDiscountBps: 0
         )
         XCTAssertEqual(value, "swap.included_in_rate".localized)
     }
@@ -342,7 +342,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         let quote = makeJupiterQuote(platformFee: Decimal(2) / Decimal(100), feeOnInput: false)
         let value = SwapCryptoLogic.baseAffiliateFee(
             quote: quote, fromCoin: sol, toCoin: usdc, feeCoin: sol,
-            fromAmount: "0", vultDiscountBps: 0, referralDiscountBps: 0
+            fromAmount: 0, vultDiscountBps: 0, referralDiscountBps: 0
         )
         XCTAssertEqual(value, (Decimal(4) / Decimal(100)).formatToFiat(includeCurrencySymbol: true))
     }
@@ -387,7 +387,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         setPrice(2, for: usdc)
         let value = SwapCryptoLogic.baseAffiliateFee(
             quote: makeJupiterQuote(platformFee: 0, feeOnInput: false), fromCoin: sol, toCoin: usdc, feeCoin: sol,
-            fromAmount: "1", vultDiscountBps: Int.max, referralDiscountBps: 0
+            fromAmount: 1, vultDiscountBps: Int.max, referralDiscountBps: 0
         )
         XCTAssertEqual(value, Decimal(5).formatToFiat(includeCurrencySymbol: true))
     }
@@ -404,7 +404,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         XCTAssertEqual(
             SwapCryptoLogic.baseAffiliateFee(
                 quote: quote, fromCoin: sol, toCoin: usdc, feeCoin: sol,
-                fromAmount: "0", vultDiscountBps: 0, referralDiscountBps: 0
+                fromAmount: 0, vultDiscountBps: 0, referralDiscountBps: 0
             ),
             expected
         )
@@ -416,7 +416,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         XCTAssertNotEqual(
             SwapCryptoLogic.baseAffiliateFee(
                 quote: quote, fromCoin: sol, toCoin: usdc, feeCoin: sol,
-                fromAmount: "0", vultDiscountBps: 0, referralDiscountBps: 0
+                fromAmount: 0, vultDiscountBps: 0, referralDiscountBps: 0
             ),
             Decimal(0).formatToFiat(includeCurrencySymbol: true)
         )
@@ -448,7 +448,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         )
         let breakdown = SwapCryptoLogic.affiliateDiscountBreakdown(
             quote: quote, fromCoin: sol, toCoin: usdc, feeCoin: sol,
-            fromAmount: "1", vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
+            fromAmount: 1, vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
             referralDiscountBps: 5
         )
         let net = SwapCryptoLogic.affiliateFeeFiat(quote: quote, fromCoin: sol, toCoin: usdc, feeCoin: sol)
@@ -509,7 +509,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         XCTAssertEqual(
             SwapCryptoLogic.baseAffiliateFee(
                 quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc,
-                fromAmount: "1", vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
+                fromAmount: 1, vultDiscountBps: VultDiscountTier.gold.bpsDiscount,
                 referralDiscountBps: 0
             ),
             Decimal(5).formatToFiat(includeCurrencySymbol: true)
@@ -550,7 +550,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
                 fromCoin: transaction.fromCoin,
                 toCoin: transaction.toCoin,
                 feeCoin: transaction.feeCoin,
-                fromAmount: transaction.fromAmount.description,
+                fromAmount: transaction.fromAmount,
                 vultDiscountBps: transaction.vultDiscountBps,
                 referralDiscountBps: transaction.referralDiscountBps
             )
@@ -560,17 +560,17 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
             fromCoin: transaction.fromCoin,
             toCoin: transaction.toCoin,
             feeCoin: transaction.feeCoin,
-            fromAmount: transaction.fromAmount.description,
+            fromAmount: transaction.fromAmount,
             vultDiscountBps: transaction.vultDiscountBps,
             referralDiscountBps: transaction.referralDiscountBps
         )
         XCTAssertEqual(
             transaction.vultDiscount,
-            "-" + breakdown.vult.formatToFiat(includeCurrencySymbol: true)
+            "-" + breakdown.vult.formatToFiatForFee(includeCurrencySymbol: true)
         )
         XCTAssertEqual(
             transaction.referralDiscount,
-            "-" + breakdown.referral.formatToFiat(includeCurrencySymbol: true)
+            "-" + breakdown.referral.formatToFiatForFee(includeCurrencySymbol: true)
         )
         XCTAssertTrue(transaction.hasAppliedDiscounts)
 
@@ -587,7 +587,7 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
             fromCoin: ultimate.fromCoin,
             toCoin: ultimate.toCoin,
             feeCoin: ultimate.feeCoin,
-            fromAmount: ultimate.fromAmount.description,
+            fromAmount: ultimate.fromAmount,
             vultDiscountBps: ultimate.vultDiscountBps,
             referralDiscountBps: ultimate.referralDiscountBps
         )
@@ -595,11 +595,11 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
         XCTAssertEqual(ultimateBreakdown.referral, Decimal(string: "0.5"))
         XCTAssertEqual(
             ultimate.vultDiscount,
-            "-" + ultimateBreakdown.vult.formatToFiat(includeCurrencySymbol: true)
+            "-" + ultimateBreakdown.vult.formatToFiatForFee(includeCurrencySymbol: true)
         )
         XCTAssertEqual(
             ultimate.referralDiscount,
-            "-" + ultimateBreakdown.referral.formatToFiat(includeCurrencySymbol: true)
+            "-" + ultimateBreakdown.referral.formatToFiatForFee(includeCurrencySymbol: true)
         )
 
         let undiscounted = makeNativeThorchainTransaction(
@@ -608,6 +608,69 @@ final class SwapAffiliateFeeDisplayTests: XCTestCase {
             referralDiscountBps: 0
         )
         XCTAssertFalse(undiscounted.hasAppliedDiscounts)
+    }
+
+    func testReviewDiscountLinesStateTheAmountTheyTakeOff() {
+        let quote = makeThorQuote(affiliate: "100000")
+        let transaction = makeNativeThorchainTransaction(
+            quote: quote,
+            vultDiscountBps: Int.max,
+            referralDiscountBps: 5
+        )
+        setPrice(1000, for: transaction.fromCoin)
+        setPrice(1000, for: transaction.toCoin)
+
+        let summary = SwapReviewSummary(
+            transaction: transaction,
+            vault: makeVault(),
+            depositRecipient: .success(nil)
+        )
+        let value = { (label: String) in
+            summary.feeLines.first { $0.label == label }?.value
+        }
+
+        XCTAssertEqual(transaction.vultDiscountLabel, "VULT Ultimate: 70%")
+        XCTAssertEqual(
+            value(transaction.vultDiscountLabel),
+            "-" + (Decimal(string: "3.5") ?? 0).formatToFiatForFee(includeCurrencySymbol: true)
+        )
+        XCTAssertEqual(
+            value(transaction.referralDiscountLabel),
+            "-" + (Decimal(string: "0.5") ?? 0).formatToFiatForFee(includeCurrencySymbol: true)
+        )
+    }
+
+    /// $246.91 × 50 bps = $1.23455 gross, Silver's 10 bps = $0.24691 off,
+    /// 0.004 BTC = $0.98764 charged: the discount needs the fee rows' precision.
+    func testDiscountAmountReconcilesGrossAndNetAtFeePrecision() {
+        let btc = makeCoin(.bitcoin, ticker: "BTCPRECISE", decimals: 8, isNative: true)
+        setPrice(246.91, for: btc)
+        let quote = SwapQuote.thorchain(makeThorQuote(affiliate: "400000"))
+        let tierBps = VultDiscountTier.silver.bpsDiscount
+
+        XCTAssertEqual(
+            SwapCryptoLogic.baseAffiliateFee(
+                quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc,
+                fromAmount: 1, vultDiscountBps: tierBps, referralDiscountBps: 0
+            ),
+            (Decimal(string: "1.23455") ?? 0).formatToFiatForFee(includeCurrencySymbol: true)
+        )
+        XCTAssertEqual(
+            SwapCryptoLogic.vultDiscount(
+                quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc,
+                fromAmount: 1, vultDiscountBps: tierBps, referralDiscountBps: 0
+            ),
+            "-" + (Decimal(string: "0.24691") ?? 0).formatToFiatForFee(includeCurrencySymbol: true)
+        )
+        XCTAssertEqual(
+            SwapCryptoLogic.totalFeeString(quote: quote, fromCoin: btc, toCoin: btc, feeCoin: btc, fee: .zero),
+            (Decimal(string: "0.98764") ?? 0).formatToFiatForFee(includeCurrencySymbol: true)
+        )
+    }
+
+    func testSwapKitDiscountRowsStateNoAmount() {
+        XCTAssertFalse(SwapCryptoLogic.showsDiscountAmounts(quote: makeSwapKitQuote()))
+        XCTAssertTrue(SwapCryptoLogic.showsDiscountAmounts(quote: .thorchain(makeThorQuote())))
     }
 
     func testAuthoritativeDecimalFeedsIndicativeAndDiscountCalculationsExactly() throws {

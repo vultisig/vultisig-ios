@@ -13,8 +13,13 @@ struct OnboardingRouter {
     @ViewBuilder
     func build(_ route: OnboardingRoute) -> some View {
         switch route {
-        case .vaultSetup(let tssType, let keyImportInput, let setupType):
-            viewBuilder.buildVaultSetupScreen(tssType: tssType, keyImportInput: keyImportInput, setupType: setupType)
+        case .vaultSetup(let tssType, let keyImportInput, let setupType, let skipsServerVaultCheck):
+            viewBuilder.buildVaultSetupScreen(
+                tssType: tssType,
+                keyImportInput: keyImportInput,
+                setupType: setupType,
+                skipsServerVaultCheck: skipsServerVaultCheck
+            )
         case .importSeedphrase:
             viewBuilder.buildImportSeedphraseScreen()
         case .chainsSetup(let mnemonic):

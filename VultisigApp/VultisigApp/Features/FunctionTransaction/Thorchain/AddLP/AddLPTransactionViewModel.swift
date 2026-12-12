@@ -94,9 +94,13 @@ final class AddLPTransactionViewModel: ObservableObject, Form {
     private let fetchPools: PoolsFetch
     /// Reads the ERC-20 approval an ERC20 deposit needs, once, on Continue.
     private let approvalResolver: ERC20ApprovalResolving
+    private let depositReads: ThorchainLPDepositReads
     /// Why the last Continue could not read that approval, or nil. Surfaces
     /// through `blockingMessage`; the next Continue or asset change clears it.
     @Published private(set) var approvalError: String?
+    /// Why THORChain would refund or ignore the last Continue's deposit, or
+    /// nil. Cleared like `approvalError`.
+    @Published private(set) var depositRefusal: String?
     /// Locale the amount is read in. Injected so a test pins the separators
     /// rather than inheriting the machine's — the parse deliberately refuses an
     /// amount written in another locale's convention, so which locale is in
@@ -123,6 +127,7 @@ final class AddLPTransactionViewModel: ObservableObject, Form {
             = ThorchainLPDestinationResolver.live,
         fetchPools: @escaping PoolsFetch = { try await ThorchainService.shared.fetchLPPools() },
         approvalResolver: ERC20ApprovalResolving = ERC20ApprovalResolver(),
+        depositReads: ThorchainLPDepositReads = .live,
         locale: Locale = .current
     ) {
         self.coin = coin
@@ -132,6 +137,7 @@ final class AddLPTransactionViewModel: ObservableObject, Form {
         self.resolveInboundAddresses = resolveInboundAddresses
         self.fetchPools = fetchPools
         self.approvalResolver = approvalResolver
+        self.depositReads = depositReads
         self.locale = locale
         // MayaChain credits the depositing address itself, so a paired address
         // would name an account the memo has no slot for.
@@ -162,7 +168,10 @@ final class AddLPTransactionViewModel: ObservableObject, Form {
         coin2: Coin,
         side: LPDepositSide,
         position: LPPosition,
-        vault: Vault
+        vault: Vault,
+        resolveInboundAddresses: @escaping ThorchainLPDestinationResolver.InboundAddressFetch
+            = ThorchainLPDestinationResolver.live,
+        depositReads: ThorchainLPDepositReads = .live
     ) -> AddLPTransactionViewModel {
         AddLPTransactionViewModel(
             coin: side == .coin1 ? coin1 : coin2,
@@ -172,7 +181,9 @@ final class AddLPTransactionViewModel: ObservableObject, Form {
             protocolChain: coin1.chain,
             poolSource: .fixed(pool: position.poolName),
             vault: vault,
-            prefillsFullBalance: true
+            prefillsFullBalance: true,
+            resolveInboundAddresses: resolveInboundAddresses,
+            depositReads: depositReads
         )
     }
 
@@ -356,11 +367,13 @@ final class AddLPTransactionViewModel: ObservableObject, Form {
         destinationGeneration &+= 1
         destination = .unresolved
         approvalError = nil
+        depositRefusal = nil
     }
 
     /// Display-only read. The transaction never uses this answer; it takes the
     /// one fetched on the tap.
     private func probeDestination() {
+        guard let pool = poolName else { return }
         let generation = nextDestinationGeneration()
         let asset = coin
         let chain = protocolChain
@@ -370,6 +383,7 @@ final class AddLPTransactionViewModel: ObservableObject, Form {
             let resolved = await ThorchainLPDestinationResolver.resolve(
                 depositing: asset,
                 into: chain,
+                pool: pool,
                 bypassCache: false,
                 fetch: fetch
             )
@@ -393,13 +407,14 @@ final class AddLPTransactionViewModel: ObservableObject, Form {
         return destinationGeneration
     }
 
-    private func resolveDestination(bypassCache: Bool, generation: UInt64) async {
+    private func resolveDestination(pool: String, inbounds: [InboundAddress], generation: UInt64) async {
         let asset = coin
         let resolved = await ThorchainLPDestinationResolver.resolve(
             depositing: asset,
             into: protocolChain,
-            bypassCache: bypassCache,
-            fetch: resolveInboundAddresses
+            pool: pool,
+            bypassCache: true,
+            fetch: { _ in inbounds }
         )
         publish(resolved, resolvedFor: asset, generation: generation)
     }
@@ -419,17 +434,34 @@ final class AddLPTransactionViewModel: ObservableObject, Form {
         guard !isLoading else { return nil }
 
         validateErrors()
-        guard form.allSatisfy({ $0.valid }), poolName != nil else { return nil }
+        guard form.allSatisfy({ $0.valid }), let pool = poolName else { return nil }
 
         isLoading = true
         defer { isLoading = false }
         approvalError = nil
+        depositRefusal = nil
 
         destinationTask?.cancel()
         destinationTask = nil
-        await resolveDestination(bypassCache: true, generation: nextDestinationGeneration())
+        let inbounds = protocolChain == .thorChain ? await resolveInboundAddresses(true) : []
+        await resolveDestination(pool: pool, inbounds: inbounds, generation: nextDestinationGeneration())
 
         guard let builder = addLPBuilder else { return nil }
+        if protocolChain == .thorChain, let pairedAddress = builder.pairedAddress {
+            do {
+                depositRefusal = try await ThorchainLPDepositChecks.refusal(
+                    depositing: builder.coin,
+                    amount: builder.buildSendTransaction(vault: vault).amountInRaw,
+                    pool: pool,
+                    pairedAddress: pairedAddress,
+                    inbounds: inbounds,
+                    reads: depositReads
+                )
+            } catch {
+                return nil
+            }
+            guard depositRefusal == nil else { return nil }
+        }
         return await withApprovalDecision(builder)
     }
 
@@ -521,6 +553,9 @@ final class AddLPTransactionViewModel: ObservableObject, Form {
         }
         if let approvalError {
             return approvalError
+        }
+        if let depositRefusal {
+            return depositRefusal
         }
         if case .chosen = poolSource, poolsState == .loaded, pools.isEmpty {
             return "addLpNoDepositablePools".localized

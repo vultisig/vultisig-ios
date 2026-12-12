@@ -110,9 +110,10 @@ final class BondRewardHistoryViewModel: ObservableObject {
         }
 
         do {
-            let entries = try await fetchHistory()
+            let result = try await fetchHistory()
             guard !Task.isCancelled else { return }
-            history = entries
+            // A churn that paid nothing is still saved, since it marks the bond as active.
+            history = result.filter { $0.amount > 0 }
         } catch {
             guard !Task.isCancelled else { return }
             // History-only failure: the list this sheet was opened from is

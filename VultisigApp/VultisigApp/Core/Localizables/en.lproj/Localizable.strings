@@ -16,9 +16,15 @@
 "addFolder" = "Add folder";
 "addFriendsReferral" = "Add a Friends Referral";
 "addingToken" = "Adding Token...";
+"addLpAmountBelowMinimum" = "THORChain does not credit deposits below %@.";
+"addLpChecksUnavailable" = "Could not confirm THORChain would accept this deposit. Please try again.";
 "addLpDestinationUnavailable" = "Could not work out where to deposit. Please try again.";
 "addLpNoDepositablePools" = "None of this chain's pools hold an asset in this vault.";
+"addLpPendingAddressMismatch" = "A pending %@ deposit is waiting on different addresses, so THORChain would refund this deposit.";
+"addLpPoolDepositsPaused" = "Deposits to the %@ pool are paused on THORChain. Try again later.";
 "addLpPoolTitle" = "Pool";
+"addLpPositionHasNoAssetAddress" = "Your %@ position has no paired asset address, so THORChain would refund this deposit.";
+"addLpPositionPairedElsewhere" = "Your %@ position is paired with a different asset address, so THORChain would refund this deposit.";
 "addLpSelectPool" = "Select a pool";
 "addMemo" = "Add MEMO";
 "addNewChainToVault1" = "Do you want to add ";
@@ -90,6 +96,7 @@
 "available" = "Available";
 "availableLPUnits" = "Available LP Units";
 "availableNodes" = "Available Nodes";
+"back" = "Back";
 "backup" = "Backup";
 "backupBannerSubtitle" = "Request full vault custody";
 "backupBannerTitle" = "Back Up Your Vault";
@@ -269,6 +276,8 @@
 "copyContractAddress" = "Copy contract address";
 "copyLink" = "Copy Link";
 "correctAmountCheck" = "The amount is correct";
+"cosmosPartialSummaryTitle" = "Warning";
+"cosmosPartialSummaryWarning" = "Part of this request isn't summarized here. Check the full transaction below.";
 "cosmosStakingActionClaim" = "Claim";
 "cosmosStakingActionDelegate" = "Stake";
 "cosmosStakingActionRedelegate" = "Move";
@@ -312,6 +321,7 @@
 "cosmosStakingValidatorCommission" = "Commission";
 "cosmosStakingValidatorJailed" = "Jailed";
 "cosmosStakingValidatorPicker" = "Validator";
+"cosmosTransaction" = "Cosmos Transaction";
 "costs" = "Costs";
 "createFolder" = "Create Folder";
 "createNewVault" = "Create new Vault";
@@ -411,6 +421,7 @@
 "doneVerbRedelegated" = "Redelegated";
 "doneVerbRemovedLiquidity" = "Removed liquidity";
 "doneVerbSent" = "Sent";
+"doneVerbSigned" = "Signed";
 "doneVerbStaked" = "Staked";
 "doneVerbSwitched" = "Switched";
 "doneVerbUnbonded" = "Unbonded";
@@ -529,6 +540,8 @@
 "fastModeTitle" = "FAST";
 "fastSetUp" = "Fast set-up";
 "fastSign" = "Fast Sign";
+"fastVaultAlreadyExistsDescription" = "A fast vault for this seed phrase already exists on the server. Go back and recover the existing vault, or choose Secure Vault for a new MPC setup.";
+"fastVaultAlreadyExistsTitle" = "Fast vault already exists";
 "fastVaultRegistrationFailed" = "Failed to register with Vultiserver. Please try again.";
 "fastVaultSecureTextDescription" = "Only 1 device needed\nStore small funds for quick actions\nVultiserver co-signs instantly";
 "fee" = "Fee";
@@ -691,8 +704,8 @@
 "joinSend" = "Join Send";
 "joinSwap" = "Join Swap";
 "joinTransactionSigning" = "Join transaction signing";
-"kaminoBannerSubtitle" = "Start earning with Kamino";
-"kaminoBannerTitle" = "New on Solana";
+"kaminoBannerSubtitle" = "Put idle USDC to work";
+"kaminoBannerTitle" = "With Kamino";
 "kaminoDepositMinimum" = "Minimum deposit is %@ %@.";
 "kaminoDepositMissingCoin" = "Add %@ on Solana to your vault before depositing.";
 "kaminoDepositTitle" = "Deposit";
@@ -708,6 +721,9 @@
 "kaminoEarnWithdraw" = "Withdraw";
 "kaminoErrorVaultMetadataMismatch" = "Kamino reported %1$@ as %2$@; this vault expects %3$@";
 "kaminoErrorVaultNotInRegistry" = "Vault %@ is not one this app transacts with";
+"kaminoInsufficientSol" = "Not enough SOL. Add SOL to your vault and try again.";
+"kaminoInsufficientSolAmounts" = "Not enough SOL. This deposit needs about %1$@ SOL; your vault has %2$@ SOL.";
+"kaminoInsufficientToken" = "Not enough %@.";
 "kaminoLoadFailed" = "Couldn't load this vault: %@";
 "kaminoPayerBalanceUnavailable" = "Solana did not report what this transaction would cost, so the maximum cannot be calculated.";
 "kaminoSimulationFailed" = "This transaction would fail on Solana: %@";
@@ -929,8 +945,6 @@
 "loadingSecuredAssets" = "Loading secured assets...";
 "localModeWaitingOnDevices" = "Local mode, waiting on devices...";
 "lockAfterTitle" = "Lock after";
-"lockTime" = "Lock time";
-"lockTimeSubtitle" = "Set the time until the app locks automatically";
 "loginUsingFaceID" = "Login using Face ID";
 "loginUsingOpticID" = "Login using Optic ID";
 "loginUsingTouchID" = "Login using Touch ID";
@@ -1185,6 +1199,8 @@
 "passwordIsRequired" = "Password is required.";
 "passwordMismatch" = "Password Mismatch";
 "paste" = "Paste";
+"payoutAsset" = "Payout asset";
+"payoutPercentage" = "Payout percentage";
 "peerDiscoveryInfoDescription" = "On your other device, open the app and tap \"Scan QR\" to connect it.";
 "peerDiscoveryInfoTitle" = "Scan the QR on your other devices";
 "peerDiscoveryScanDeviceDisclaimer" = "Scan QR with other device. 3-device setup recommended, 2 is sufficient.";
@@ -1309,7 +1325,7 @@
 "referralOnboardingTitle1" = "Create your referral code";
 "referralOnboardingTitle2" = "Share with friends";
 "referralOnboardingTitle3" = "Earn 10 bps fee rewards automatically";
-"referralOnboardingTitle4" = "Use Referral code - Save 5bps";
+"referralOnboardingTitle4" = "Use Referral code - Save 10%";
 "referralProgram" = "Referral Program";
 "referralProgramTooltipDescription" = "The referral program applies to THORChain swaps and operates on a best-effort basis. To use the Vultisig referral, you must register a THORName. The registration fee is 10 RUNE plus 1 RUNE per year, paid to the THORChain network.";
 "referralRewardsBannerSubtitle" = "Add your referral code";
@@ -1346,6 +1362,10 @@
 "reviewYourVaultDevices" = "Review your vault devices";
 "rewardHistoryNodeAddress" = "Node: %@";
 "rewardHistoryUnavailable" = "Reward History Unavailable";
+"rewardsPayout" = "Rewards Payout";
+"rewardsPayoutCaption" = "%d%% of your bond rewards are paid out. The rest is added back to your bonded amount.";
+"rewardsPayoutCaptionNone" = "All of your bond rewards are added back to your bonded amount.";
+"rewardsPayoutDescription" = "Receive part of your bond rewards as a RUNE payout.";
 "rippleCustomTokenInvalidFormat" = "Enter an XRP token as currency.issuer — the token code (e.g. USD or SOLO), then the issuer address.";
 "rippleFieldAmount" = "Amount";
 "rippleFieldDeliverMin" = "Deliver Min";
@@ -1521,6 +1541,7 @@
 "signer" = "Signer";
 "signFasterThanEverBefore" = "Sign faster than ever before";
 "signingErrorTryAgain" = "Signing Error";
+"signingManyInputsNotice" = "Signing %d inputs. This takes longer than usual.";
 "signingMethod" = "Signing method";
 "signingTransaction" = "Signing transaction";
 "signTransaction" = "Sign transaction";
@@ -1589,6 +1610,7 @@
 "success" = "Success";
 "successful" = "Successful";
 "successfully" = "successfully";
+"suiGasEstimateUnsettledError" = "The network fee estimate kept changing. Wait a moment and try again.";
 "suiMergeInto" = "Merge into";
 "suiMutable" = "Mutable";
 "suiObjectsTo" = "Objects to";
@@ -1671,7 +1693,7 @@
 "swapKitErrorUnableToBuildTransaction" = "This route is currently unavailable, try a different provider";
 "swapKitErrorUnsupportedShieldedTransaction" = "Vultisig cannot sign shielded Zcash transactions";
 "swapKitErrorUnsupportedTxType" = "SwapKit txType %@ is not yet supported on iOS";
-"swapKitErrorUnsupportedZcashVersion" = "Unsupported Zcash transaction version (version %1$@, group %2$@) — only Sapling v4 is signable";
+"swapKitErrorUnsupportedZcashVersion" = "Unsupported Zcash transaction version (version %1$@, group %2$@) — only v5 (NU5) is signable";
 "swapKitStatusFailedReason" = "Swap failed on the SwapKit tracker";
 "swapKitStatusRefundedReason" = "Swap was refunded to your source address";
 "swapKitViewOnTracker" = "View on SwapKit Tracker";
@@ -1724,6 +1746,7 @@
 "tonStakingSelectPool" = "Select Pool";
 "tonUnstakeFullWithdrawalNotice" = "TON nominator pools support full withdrawal only. Your entire stake will be unstaked.";
 "tonWithdrawalPendingMessage" = "Withdrawal in progress. Your %@ will be unlocked around %@.";
+"tonWithdrawalPendingNoDateMessage" = "Withdrawal in progress. Your %@ is locked until it completes.";
 "totalFee" = "Total Fee";
 "totalRewardsEarned" = "Total Rewards Earned";
 "touchIDUnlockTitle" = "Touch ID Unlock";

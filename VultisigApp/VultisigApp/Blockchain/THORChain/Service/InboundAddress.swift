@@ -54,7 +54,7 @@ extension InboundAddress {
         halted || (global_trading_paused ?? false) || (chain_trading_paused ?? false)
     }
 
-    /// Liquidity-provider add/withdraw is unavailable: either the chain cannot
+    /// Liquidity-provider add is unavailable: either the chain cannot
     /// transact at all, or THORChain has paused LP actions specifically. Only
     /// LP flows may gate on this — it is strictly broader than
     /// `isTradingHalted`.

@@ -48,6 +48,7 @@ final class AddLPTransactionViewModelTests: XCTestCase {
         ],
         fetch: @escaping ThorchainLPDestinationResolver.InboundAddressFetch = AddLPFixture.healthyFetch,
         approvalResolver: ERC20ApprovalResolving = StubERC20ApprovalResolver(.approve),
+        depositReads: ThorchainLPDepositReads = AddLPFixture.openPoolReads,
         locale: Locale = Locale(identifier: "en_US")
     ) -> AddLPTransactionViewModel {
         let vault = FunctionActionFixture.makeVault(coins: holdings)
@@ -61,6 +62,7 @@ final class AddLPTransactionViewModelTests: XCTestCase {
             resolveInboundAddresses: fetch,
             fetchPools: { pools },
             approvalResolver: approvalResolver,
+            depositReads: depositReads,
             locale: locale
         )
     }
@@ -626,7 +628,9 @@ final class AddLPTransactionViewModelTests: XCTestCase {
             coin2: bitcoin,
             side: .coin1,
             position: position,
-            vault: vault
+            vault: vault,
+            resolveInboundAddresses: AddLPFixture.healthyFetch,
+            depositReads: AddLPFixture.openPoolReads
         )
         viewModel.onLoad()
         viewModel.amountField.value = "1"
@@ -665,7 +669,9 @@ final class AddLPTransactionViewModelTests: XCTestCase {
             coin2: bitcoin,
             side: .coin1,
             position: position,
-            vault: vault
+            vault: vault,
+            resolveInboundAddresses: AddLPFixture.healthyFetch,
+            depositReads: AddLPFixture.openPoolReads
         )
         viewModel.onLoad()
         viewModel.onPercentage(100)
@@ -703,6 +709,7 @@ final class AddLPTransactionViewModelTests: XCTestCase {
             prefillsFullBalance: true,
             resolveInboundAddresses: AddLPFixture.healthyFetch,
             fetchPools: { [] },
+            depositReads: AddLPFixture.openPoolReads,
             locale: Locale(identifier: "en_US")
         )
         viewModel.onLoad()
@@ -781,5 +788,151 @@ final class AddLPTransactionViewModelTests: XCTestCase {
         XCTAssertEqual(builder.memo, "+:\(AddLPFixture.btcPool)")
         XCTAssertEqual(builder.toAddress, .empty)
         XCTAssertTrue(viewModel.showAsymmetricDepositInfo)
+    }
+
+    // MARK: - Deposits and withdraws THORChain would refund
+
+    private func position(coin1: Coin, coin2: Coin, pool: String, vault: Vault) -> LPPosition {
+        LPPosition(
+            coin1: coin1.toCoinMeta(),
+            coin1Amount: 10,
+            coin2: coin2.toCoinMeta(),
+            coin2Amount: 1,
+            poolName: pool,
+            poolUnits: "1",
+            apr: 0,
+            vault: vault
+        )
+    }
+
+    private func positionViewModel(
+        coin2: Coin = AddLPFixture.bitcoin(),
+        pool: String = AddLPFixture.btcPool,
+        side: LPDepositSide,
+        inbounds: [InboundAddress] = AddLPFixture.healthyInbounds(),
+        reads: ThorchainLPDepositReads = AddLPFixture.openPoolReads
+    ) -> AddLPTransactionViewModel {
+        let rune = AddLPFixture.rune()
+        let vault = FunctionActionFixture.makeVault(coins: [rune, coin2])
+        return AddLPTransactionViewModel.position(
+            coin1: rune,
+            coin2: coin2,
+            side: side,
+            position: position(coin1: rune, coin2: coin2, pool: pool, vault: vault),
+            vault: vault,
+            resolveInboundAddresses: { _ in inbounds },
+            depositReads: reads
+        )
+    }
+
+    private func removeViewModel(
+        pool: String,
+        inbounds: [InboundAddress] = AddLPFixture.healthyInbounds()
+    ) -> (RemoveLPTransactionViewModel, Vault) {
+        let rune = AddLPFixture.rune()
+        let other = pool.hasPrefix("THOR.") ? FunctionActionFixture.makeTCY() : AddLPFixture.bitcoin()
+        let vault = FunctionActionFixture.makeVault(coins: [rune, other])
+        let viewModel = RemoveLPTransactionViewModel(
+            coin: rune,
+            vault: vault,
+            position: position(coin1: rune, coin2: other, pool: pool, vault: vault),
+            fetchInboundAddresses: { _ in inbounds }
+        )
+        viewModel.onLoad()
+        return (viewModel, vault)
+    }
+
+    private func lpPausedInbound() -> InboundAddress {
+        AddLPFixture.inbound(chain: "BTC", address: AddLPFixture.btcVault, router: nil, lpActionsPaused: true)
+    }
+
+    func testPairingFollowsTheVaultsLPRecord() throws {
+        func refusal(asset: String?, units: String, pendingRune: String = "0") throws -> String? {
+            let record = try AddLPFixture.liquidityProvider(rune: "thor1vault", asset: asset, units: units, pendingRune: pendingRune)
+            return ThorchainLPDepositChecks.pairingRefusal(
+                record: record, runeAddress: "thor1vault", assetAddress: "bc1qvault", pool: "BTC.BTC"
+            )
+        }
+        XCTAssertNil(try refusal(asset: "BC1QVAULT", units: "10"))
+        XCTAssertEqual(try refusal(asset: nil, units: "10"), String(format: "addLpPositionHasNoAssetAddress".localized, "BTC.BTC"))
+        XCTAssertEqual(try refusal(asset: "bc1qother", units: "10"), String(format: "addLpPositionPairedElsewhere".localized, "BTC.BTC"))
+        XCTAssertEqual(
+            try refusal(asset: "bc1qother", units: "0", pendingRune: "5"),
+            String(format: "addLpPendingAddressMismatch".localized, "BTC.BTC")
+        )
+    }
+
+    func testARuneDepositIsRefusedWhileThePoolsChainHasLPPaused() async {
+        let viewModel = positionViewModel(side: .coin1, inbounds: [lpPausedInbound()])
+        viewModel.onLoad()
+        viewModel.amountField.value = "1"
+
+        let built = await viewModel.prepareTransactionBuilder()
+
+        XCTAssertNil(built)
+        XCTAssertEqual(viewModel.destination, .lpActionsPaused(chain: "BTC"))
+    }
+
+    func testAPoolDepositPauseRefusesTheDeposit() async {
+        let viewModel = positionViewModel(side: .coin1, reads: AddLPFixture.reads(mimir: ["PAUSELPDEPOSIT-BTC-BTC": 1]))
+        viewModel.onLoad()
+        viewModel.amountField.value = "0.5"
+
+        let built = await viewModel.prepareTransactionBuilder()
+
+        XCTAssertNil(built)
+        XCTAssertEqual(viewModel.blockingMessage, String(format: "addLpPoolDepositsPaused".localized, "BTC.BTC"))
+    }
+
+    func testAnAssetDepositBelowTheDustThresholdIsRefused() async {
+        let inbounds = [AddLPFixture.inbound(chain: "BTC", address: AddLPFixture.btcVault, dustThreshold: "1000")]
+        let viewModel = positionViewModel(side: .coin2, inbounds: inbounds)
+        viewModel.onLoad()
+        viewModel.amountField.value = "0.00000999"
+
+        let built = await viewModel.prepareTransactionBuilder()
+
+        XCTAssertNil(built)
+        XCTAssertNotNil(viewModel.depositRefusal)
+    }
+
+    func testAThorchainPoolDepositReadsNoMimir() async throws {
+        struct UnexpectedRead: Error {}
+        let reads = ThorchainLPDepositReads(
+            mimir: { _ in throw UnexpectedRead() },
+            liquidityProvider: AddLPFixture.openPoolReads.liquidityProvider
+        )
+        let viewModel = positionViewModel(coin2: FunctionActionFixture.makeTCY(), pool: "THOR.TCY", side: .coin1, reads: reads)
+        viewModel.onLoad()
+        viewModel.amountField.value = "1"
+
+        let built = await viewModel.prepareTransactionBuilder()
+
+        XCTAssertNotNil(built)
+    }
+
+    func testAWithdrawIsRefusedWhileThePoolsChainHasLPPausedAndAttachesNoRune() async throws {
+        let (paused, _) = removeViewModel(pool: AddLPFixture.btcPool, inbounds: [lpPausedInbound()])
+        let refused = await paused.prepareTransactionBuilder()
+        XCTAssertNil(refused)
+        XCTAssertEqual(paused.withdrawRefusal, String(format: "inboundPaused".localized, "BTC"))
+
+        let (open, vault) = removeViewModel(pool: AddLPFixture.btcPool)
+        let built = await open.prepareTransactionBuilder()
+        XCTAssertEqual(try XCTUnwrap(built).buildSendTransaction(vault: vault).amountInRaw, 0)
+    }
+
+    func testAWithdrawPassesWithoutAnLPPause() async {
+        let cases: [(pool: String, inbounds: [InboundAddress])] = [
+            (AddLPFixture.btcPool, [AddLPFixture.inbound(chain: "BTC", address: AddLPFixture.btcVault, router: nil, halted: true)]),
+            (AddLPFixture.btcPool, [AddLPFixture.inbound(chain: "BTC", address: AddLPFixture.btcVault, router: nil, tradingPaused: true)]),
+            (AddLPFixture.btcPool, []),
+            ("THOR.TCY", [lpPausedInbound()])
+        ]
+        for (pool, inbounds) in cases {
+            let (viewModel, _) = removeViewModel(pool: pool, inbounds: inbounds)
+            let built = await viewModel.prepareTransactionBuilder()
+            XCTAssertNotNil(built, "\(pool) \(inbounds.count)")
+        }
     }
 }

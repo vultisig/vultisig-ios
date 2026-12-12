@@ -16,9 +16,15 @@
 "addFolder" = "添加文件夹";
 "addFriendsReferral" = "添加好友推荐";
 "addingToken" = "正在添加代币...";
+"addLpAmountBelowMinimum" = "THORChain 不会入账低于 %@ 的存款。";
+"addLpChecksUnavailable" = "无法确认 THORChain 是否会接受此存款，请重试。";
 "addLpDestinationUnavailable" = "无法确定存入地址，请重试。";
 "addLpNoDepositablePools" = "该链的资金池中没有本保险库持有的资产。";
+"addLpPendingAddressMismatch" = "%@ 有一笔待处理的存款正在等待其他地址，THORChain 会退回此存款。";
+"addLpPoolDepositsPaused" = "THORChain 已暂停 %@ 池的存款，请稍后再试。";
 "addLpPoolTitle" = "资金池";
+"addLpPositionHasNoAssetAddress" = "您的 %@ 头寸没有配对的资产地址，THORChain 会退回此存款。";
+"addLpPositionPairedElsewhere" = "您的 %@ 头寸已与其他资产地址配对，THORChain 会退回此存款。";
 "addLpSelectPool" = "选择资金池";
 "addMemo" = "添加备忘录";
 "addNewChainToVault1" = "您想添加 ";
@@ -90,6 +96,7 @@
 "available" = "可用";
 "availableLPUnits" = "可用 LP 单位";
 "availableNodes" = "可用节点";
+"back" = "返回";
 "backup" = "备份";
 "backupBannerSubtitle" = "申请完整保管您的保险库";
 "backupBannerTitle" = "备份您的保险库";
@@ -269,6 +276,8 @@
 "copyContractAddress" = "复制合约地址";
 "copyLink" = "复制链接";
 "correctAmountCheck" = "金额正确";
+"cosmosPartialSummaryTitle" = "警告";
+"cosmosPartialSummaryWarning" = "此请求的部分内容未在此汇总，请查看下方的完整交易。";
 "cosmosStakingActionClaim" = "领取";
 "cosmosStakingActionDelegate" = "质押";
 "cosmosStakingActionRedelegate" = "重新委托";
@@ -312,6 +321,7 @@
 "cosmosStakingValidatorCommission" = "佣金";
 "cosmosStakingValidatorJailed" = "已监禁";
 "cosmosStakingValidatorPicker" = "验证人";
+"cosmosTransaction" = "Cosmos 交易";
 "costs" = "成本";
 "createFolder" = "创建文件夹";
 "createNewVault" = "创建新保险库";
@@ -411,6 +421,7 @@
 "doneVerbRedelegated" = "已重新委托";
 "doneVerbRemovedLiquidity" = "已移除流动性";
 "doneVerbSent" = "已发送";
+"doneVerbSigned" = "已签名";
 "doneVerbStaked" = "已质押";
 "doneVerbSwitched" = "已切换";
 "doneVerbUnbonded" = "已解绑";
@@ -529,6 +540,8 @@
 "fastModeTitle" = "FAST";
 "fastSetUp" = "快速设置";
 "fastSign" = "快速签名";
+"fastVaultAlreadyExistsDescription" = "服务器上已存在此助记词对应的 Fast Vault。请返回并恢复现有保险库，或选择 Secure Vault 进行新的 MPC 设置。";
+"fastVaultAlreadyExistsTitle" = "Fast Vault 已存在";
 "fastVaultRegistrationFailed" = "注册 Vultiserver 失败，请重试。";
 "fastVaultSecureTextDescription" = "只需 1 个设备\n存储小额资金以进行快速操作\nVultiserver 即时共同签名";
 "fee" = "费用";
@@ -691,8 +704,8 @@
 "joinSend" = "加入发送";
 "joinSwap" = "加入兑换";
 "joinTransactionSigning" = "加入交易签名";
-"kaminoBannerSubtitle" = "通过 Kamino 开始赚取收益";
-"kaminoBannerTitle" = "Solana 新功能";
+"kaminoBannerSubtitle" = "让闲置的 USDC 发挥作用";
+"kaminoBannerTitle" = "借助 Kamino";
 "kaminoDepositMinimum" = "最低存入金额为 %@ %@。";
 "kaminoDepositMissingCoin" = "存入前请先将 Solana 上的 %@ 添加到您的保险库。";
 "kaminoDepositTitle" = "存入";
@@ -708,6 +721,9 @@
 "kaminoEarnWithdraw" = "提取";
 "kaminoErrorVaultMetadataMismatch" = "Kamino 报告 %1$@ 为 %2$@；此金库的值为 %3$@";
 "kaminoErrorVaultNotInRegistry" = "金库 %@ 不是此应用会进行交易的金库";
+"kaminoInsufficientSol" = "SOL 不足。请向您的保险库添加 SOL 后重试。";
+"kaminoInsufficientSolAmounts" = "SOL 不足。该存款需要约 %1$@ SOL；您的保险库有 %2$@ SOL。";
+"kaminoInsufficientToken" = "%@ 不足。";
 "kaminoLoadFailed" = "无法加载此金库：%@";
 "kaminoPayerBalanceUnavailable" = "Solana 未返回该交易的成本，因此无法计算最大金额。";
 "kaminoSimulationFailed" = "该交易在 Solana 上会失败：%@";
@@ -929,8 +945,6 @@
 "loadingSecuredAssets" = "加载担保资产中...";
 "localModeWaitingOnDevices" = "本地模式，等待设备...";
 "lockAfterTitle" = "自动锁定时间";
-"lockTime" = "锁定时间";
-"lockTimeSubtitle" = "设置应用自动锁定前的时间";
 "loginUsingFaceID" = "使用 Face ID 登录";
 "loginUsingOpticID" = "使用 Optic ID 登录";
 "loginUsingTouchID" = "使用 Touch ID 登录";
@@ -1185,6 +1199,8 @@
 "passwordIsRequired" = "密码是必需的";
 "passwordMismatch" = "密码不匹配";
 "paste" = "粘贴";
+"payoutAsset" = "发放资产";
+"payoutPercentage" = "发放比例";
 "peerDiscoveryInfoDescription" = "在您的其他设备上打开应用，点击\"扫描二维码\"进行连接。";
 "peerDiscoveryInfoTitle" = "在其他设备上扫描二维码";
 "peerDiscoveryScanDeviceDisclaimer" = "使用其他设备扫描二维码。建议使用 3 个设备设置，2 个也足够";
@@ -1309,7 +1325,7 @@
 "referralOnboardingTitle1" = "创建您的推荐码";
 "referralOnboardingTitle2" = "与朋友分享";
 "referralOnboardingTitle3" = "自动赚取 10 个基点费用奖励";
-"referralOnboardingTitle4" = "使用推荐码 - 节省 5 个基点";
+"referralOnboardingTitle4" = "使用推荐码 - 节省 10%";
 "referralProgram" = "推荐计划";
 "referralProgramTooltipDescription" = "推荐计划适用于 THORChain 交换，并尽力而为。要使用 Vultisig 推荐，您必须注册 THORName。注册费为 10 RUNE 加上每年 1 RUNE，支付给 THORChain 网络";
 "referralRewardsBannerSubtitle" = "添加您的推荐码";
@@ -1346,6 +1362,10 @@
 "reviewYourVaultDevices" = "检查您的保险库设备";
 "rewardHistoryNodeAddress" = "节点：%@";
 "rewardHistoryUnavailable" = "奖励历史记录不可用";
+"rewardsPayout" = "奖励发放";
+"rewardsPayoutCaption" = "%d%% 的绑定奖励将被发放，其余部分将加回到你的绑定金额中。";
+"rewardsPayoutCaptionNone" = "所有绑定奖励都将加回到你的绑定金额中。";
+"rewardsPayoutDescription" = "将部分绑定奖励以 RUNE 形式发放给你。";
 "rippleCustomTokenInvalidFormat" = "请以 currency.issuer 格式输入 XRP 代币 —— 代币代码（例如 USD 或 SOLO），然后是发行方地址。";
 "rippleFieldAmount" = "金额";
 "rippleFieldDeliverMin" = "最小交付额";
@@ -1521,6 +1541,7 @@
 "signer" = "签名者";
 "signFasterThanEverBefore" = "比以往任何时候都更快地签名";
 "signingErrorTryAgain" = "签名错误";
+"signingManyInputsNotice" = "正在签署 %d 个输入。这比平常需要更长时间";
 "signingMethod" = "签名方式";
 "signingTransaction" = "正在签署交易";
 "signTransaction" = "签署交易";
@@ -1589,6 +1610,7 @@
 "success" = "成功";
 "successful" = "成功";
 "successfully" = "成功";
+"suiGasEstimateUnsettledError" = "网络费用估算一直在变化。请稍候再试。";
 "suiMergeInto" = "合并到";
 "suiMutable" = "可变";
 "suiObjectsTo" = "对象到";
@@ -1671,7 +1693,7 @@
 "swapKitErrorUnableToBuildTransaction" = "此路径暂不可用,请尝试其他提供商";
 "swapKitErrorUnsupportedShieldedTransaction" = "Vultisig 无法签名屏蔽的 Zcash 交易";
 "swapKitErrorUnsupportedTxType" = "iOS 暂不支持 SwapKit 交易类型 %@";
-"swapKitErrorUnsupportedZcashVersion" = "不支持的 Zcash 交易版本(版本 %1$@,组 %2$@)— 仅可签名 Sapling v4";
+"swapKitErrorUnsupportedZcashVersion" = "不支持的 Zcash 交易版本(版本 %1$@,组 %2$@)— 仅可签名 v5 (NU5)";
 "swapKitStatusFailedReason" = "兑换在 SwapKit 跟踪器上失败";
 "swapKitStatusRefundedReason" = "兑换已退款至您的源地址";
 "swapKitViewOnTracker" = "在 SwapKit 跟踪器中查看";
@@ -1724,6 +1746,7 @@
 "tonStakingSelectPool" = "选择质押池";
 "tonUnstakeFullWithdrawalNotice" = "TON 提名人质押池仅支持全额提取。您的全部质押将被解除。";
 "tonWithdrawalPendingMessage" = "提现进行中。您的 %@ 将在 %@ 左右解锁。";
+"tonWithdrawalPendingNoDateMessage" = "提现进行中。完成前您的 %@ 处于锁定状态。";
 "totalFee" = "总费用";
 "totalRewardsEarned" = "已获得的总奖励";
 "touchIDUnlockTitle" = "触控 ID 解锁";

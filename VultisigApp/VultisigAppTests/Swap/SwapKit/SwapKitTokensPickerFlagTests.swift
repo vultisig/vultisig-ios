@@ -148,7 +148,8 @@ final class SwapKitTokensPickerFlagTests: XCTestCase {
                 responses: [
                     SwapKitTokensResponse(provider: "LOWER", count: 1, tokens: [lowercased]),
                     SwapKitTokensResponse(provider: "CHECKSUM", count: 1, tokens: [checksummed])
-                ]
+                ],
+                unreadProviderChainIds: []
             )
         )
         let coin = makeCoin(
@@ -182,7 +183,8 @@ final class SwapKitTokensPickerFlagTests: XCTestCase {
         SwapKitAssetCatalog.buildSnapshot(
             responses: [
                 SwapKitTokensResponse(provider: "TEST", count: tokens.count, tokens: tokens)
-            ]
+            ],
+            unreadProviderChainIds: []
         )
     }
 }

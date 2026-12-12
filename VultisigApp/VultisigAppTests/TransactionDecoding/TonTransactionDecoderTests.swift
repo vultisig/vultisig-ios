@@ -103,6 +103,23 @@ final class TonTransactionDecoderTests: XCTestCase {
         XCTAssertFalse(amount?.fiat?.isEmpty ?? true)
     }
 
+    func testWholePositionProjectionResolvesAReadyOnlyWithdrawal() async throws {
+        let reader = TonStakedPositionReader(readPools: { _ in
+            [
+                TonAccountStakingInfo(
+                    pool: "EQpool",
+                    amount: 0,
+                    pendingDeposit: 0,
+                    pendingWithdraw: 0,
+                    readyWithdraw: 2_000_000_000
+                )
+            ]
+        })
+        let decoded = try XCTUnwrap(TonTransactionDecoder().decode(Self.payload(to: "EQpool", memo: "w")))
+        let amount = await reader.amount(for: decoded, coin: Self.tonCoin)
+        XCTAssertEqual(amount?.amount, "2")
+    }
+
     private static var tonCoin: Coin {
         Coin(
             asset: CoinMeta(

@@ -67,6 +67,7 @@ final class CosmosRedelegateTransactionViewModel: ObservableObject, Form {
 
     func onLoad() {
         setupForm()
+        amountField.validators.append(HumanDecimalAmountValidator(decimals: coin.decimals))
         amountField.validators.append(AmountBalanceValidator(balance: stakedBalance))
         amountField.value = stakedBalance.formatToDecimal(digits: coin.decimals)
         isMaxAmount = true
@@ -128,7 +129,7 @@ final class CosmosRedelegateTransactionViewModel: ObservableObject, Form {
             return 0
         }
         let divisor = pow(Decimal(10), coin.decimals)
-        return Decimal(entry.feeAmount) / divisor
+        return Decimal(entry.redelegateFeeAmount) / divisor
     }
 
     /// Insufficient-fee pre-flight. Redelegation moves staked balance between
@@ -141,12 +142,13 @@ final class CosmosRedelegateTransactionViewModel: ObservableObject, Form {
 
     var transactionBuilder: TransactionBuilder? {
         validateErrors()
-        guard validForm, hasSufficientBalanceForFee, let dst = selectedDstValidator else { return nil }
+        guard validForm, hasSufficientBalanceForFee, let dst = selectedDstValidator,
+              let amount = HumanDecimalAmount.parse(amountField.value, decimals: coin.decimals) else { return nil }
         guard !dst.jailed else { return nil }
         guard case .available = cooldownState else { return nil }
         return CosmosRedelegateTransactionBuilder(
             coin: coin,
-            amount: amountField.value.formatToDecimal(digits: coin.decimals),
+            amountDecimal: amount,
             sendMaxAmount: isMaxAmount,
             validatorSrcAddress: validatorSrcAddress,
             validatorDstAddress: dst.operatorAddress

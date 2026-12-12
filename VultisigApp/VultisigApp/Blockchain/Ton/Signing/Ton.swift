@@ -58,7 +58,7 @@ enum TonHelper {
     }
 
     private static func buildTransfers(keysignPayload: KeysignPayload) throws -> [TheOpenNetworkTransfer] {
-        guard case .Ton(_, _, let bounceable, _, let jettonAddress, _) = keysignPayload.chainSpecific else {
+        guard case .Ton(_, _, let bounceable, _, let jettonAddress, let isActiveDestination) = keysignPayload.chainSpecific else {
             throw HelperError.runtimeError("fail to get Ton chain specific")
         }
 
@@ -76,7 +76,11 @@ enum TonHelper {
 
         // App-initiated TON send (native or jetton) — preserve existing single-transfer behavior.
         if !jettonAddress.isEmpty {
-            return [try buildJettonTransfer(keysignPayload: keysignPayload, jettonAddress: jettonAddress)]
+            return [try buildJettonTransfer(
+                keysignPayload: keysignPayload,
+                jettonAddress: jettonAddress,
+                isActiveDestination: isActiveDestination
+            )]
         }
 
         guard let toAddress = AnyAddress(string: keysignPayload.toAddress, coin: .ton) else {
@@ -146,7 +150,11 @@ enum TonHelper {
         return first == "E" || first == "k"
     }
 
-    static func buildJettonTransfer(keysignPayload: KeysignPayload, jettonAddress: String) throws -> TheOpenNetworkTransfer {
+    private static func buildJettonTransfer(
+        keysignPayload: KeysignPayload,
+        jettonAddress: String,
+        isActiveDestination: Bool
+    ) throws -> TheOpenNetworkTransfer {
 
         // Use canonical AnyAddress.description for all TON addresses to match WalletCore expectations
         guard let toAny = AnyAddress(string: keysignPayload.toAddress, coin: .ton) else {
@@ -163,8 +171,10 @@ enum TonHelper {
             throw HelperError.runtimeError("Invalid TON owner address: \(keysignPayload.coin.address)")
         }
 
-        // Attach 1 nanoton as forward amount (common jetton notify pattern)
-        let forwardAmountMsg: BigInt = 1
+        // 1 nanoton notifies an active recipient; an undeployed one gets none.
+        // Co-signers (Android, vultisig-sdk) derive this from the same flag, so
+        // changing the rule here alone breaks the shared signing hash.
+        let forwardAmountMsg: BigInt = isActiveDestination ? 1 : 0
 
         let amount = keysignPayload.toAmount.toEvenLengthHexString()
         logger.debug("hex amount: \(amount, privacy: .public)")

@@ -16,9 +16,15 @@
 "addFolder" = "Agregar carpeta";
 "addFriendsReferral" = "Agregar código de referido de un amigo";
 "addingToken" = "Agregando token";
+"addLpAmountBelowMinimum" = "THORChain no acredita depósitos inferiores a %@.";
+"addLpChecksUnavailable" = "No se pudo confirmar que THORChain acepte este depósito. Inténtalo de nuevo.";
 "addLpDestinationUnavailable" = "No se pudo determinar el destino del depósito. Inténtalo de nuevo.";
 "addLpNoDepositablePools" = "Ningún pool de esta cadena contiene un activo de esta bóveda.";
+"addLpPendingAddressMismatch" = "Un depósito pendiente en %@ espera otras direcciones, así que THORChain reembolsaría este depósito.";
+"addLpPoolDepositsPaused" = "Los depósitos en el pool %@ están pausados en THORChain. Inténtalo más tarde.";
 "addLpPoolTitle" = "Pool";
+"addLpPositionHasNoAssetAddress" = "Tu posición en %@ no tiene una dirección de activo vinculada, así que THORChain reembolsaría este depósito.";
+"addLpPositionPairedElsewhere" = "Tu posición en %@ está vinculada a otra dirección de activo, así que THORChain reembolsaría este depósito.";
 "addLpSelectPool" = "Selecciona un pool";
 "addMemo" = "Agregar MEMO";
 "addNewChainToVault1" = "¿Quieres agregar ";
@@ -90,6 +96,7 @@
 "available" = "Disponible";
 "availableLPUnits" = "Unidades LP Disponibles";
 "availableNodes" = "Nodos Disponibles";
+"back" = "Atrás";
 "backup" = "Respaldar";
 "backupBannerSubtitle" = "Solicita la custodia total de la bóveda";
 "backupBannerTitle" = "Respalda tu Bóveda";
@@ -269,6 +276,8 @@
 "copyContractAddress" = "Copiar dirección del contrato";
 "copyLink" = "Copiar enlace";
 "correctAmountCheck" = "La cantidad es correcta";
+"cosmosPartialSummaryTitle" = "Advertencia";
+"cosmosPartialSummaryWarning" = "Una parte de esta solicitud no se resume aquí. Revisa la transacción completa a continuación.";
 "cosmosStakingActionClaim" = "Reclamar";
 "cosmosStakingActionDelegate" = "Hacer Staking";
 "cosmosStakingActionRedelegate" = "Mover";
@@ -312,6 +321,7 @@
 "cosmosStakingValidatorCommission" = "Comisión";
 "cosmosStakingValidatorJailed" = "Encarcelado";
 "cosmosStakingValidatorPicker" = "Validador";
+"cosmosTransaction" = "Transacción Cosmos";
 "costs" = "Costos";
 "createFolder" = "Crear carpeta";
 "createNewVault" = "Crear nueva bóveda";
@@ -411,6 +421,7 @@
 "doneVerbRedelegated" = "Redelegado";
 "doneVerbRemovedLiquidity" = "Liquidez retirada";
 "doneVerbSent" = "Enviado";
+"doneVerbSigned" = "Firmado";
 "doneVerbStaked" = "Stake realizado";
 "doneVerbSwitched" = "Cambiado";
 "doneVerbUnbonded" = "Desvinculado";
@@ -529,6 +540,8 @@
 "fastModeTitle" = "FAST";
 "fastSetUp" = "Configuración rápida";
 "fastSign" = "Firma rápida";
+"fastVaultAlreadyExistsDescription" = "Ya existe una Fast Vault para esta frase semilla en el servidor. Vuelve atrás y recupera la bóveda existente, o elige Secure Vault para una nueva configuración MPC.";
+"fastVaultAlreadyExistsTitle" = "La Fast Vault ya existe";
 "fastVaultRegistrationFailed" = "Error al registrar con Vultiserver. Por favor, inténtalo de nuevo.";
 "fastVaultSecureTextDescription" = "Solo se necesita 1 dispositivo\nGuarda fondos pequeños para acciones rápidas\nVultiserver cofirma al instante";
 "fee" = "Comisión";
@@ -691,8 +704,8 @@
 "joinSend" = "Unirse al envío";
 "joinSwap" = "Unirse al intercambio";
 "joinTransactionSigning" = "Unirse a la firma de la transacción";
-"kaminoBannerSubtitle" = "Empieza a ganar con Kamino";
-"kaminoBannerTitle" = "Nuevo en Solana";
+"kaminoBannerSubtitle" = "Pon a trabajar tus USDC inactivos";
+"kaminoBannerTitle" = "Con Kamino";
 "kaminoDepositMinimum" = "El depósito mínimo es %@ %@.";
 "kaminoDepositMissingCoin" = "Agrega %@ en Solana a tu vault antes de depositar.";
 "kaminoDepositTitle" = "Depositar";
@@ -708,6 +721,9 @@
 "kaminoEarnWithdraw" = "Retirar";
 "kaminoErrorVaultMetadataMismatch" = "Kamino informó %1$@ como %2$@; este vault espera %3$@";
 "kaminoErrorVaultNotInRegistry" = "El vault %@ no es uno con el que esta app opera";
+"kaminoInsufficientSol" = "No hay suficiente SOL. Agrega SOL a tu vault e inténtalo de nuevo.";
+"kaminoInsufficientSolAmounts" = "No hay suficiente SOL. Este depósito necesita unos %1$@ SOL; tu vault tiene %2$@ SOL.";
+"kaminoInsufficientToken" = "No hay suficiente %@.";
 "kaminoLoadFailed" = "No se pudo cargar esta bóveda: %@";
 "kaminoPayerBalanceUnavailable" = "Solana no informó el coste de esta transacción, así que no se puede calcular el máximo.";
 "kaminoSimulationFailed" = "Esta transacción fallaría en Solana: %@";
@@ -929,8 +945,6 @@
 "loadingSecuredAssets" = "Cargando activos asegurados...";
 "localModeWaitingOnDevices" = "Modo local, esperando dispositivos...";
 "lockAfterTitle" = "Bloquear después de";
-"lockTime" = "Tiempo de bloqueo";
-"lockTimeSubtitle" = "Define el tiempo hasta que la app se bloquee automáticamente";
 "loginUsingFaceID" = "Iniciar sesión usando Face ID";
 "loginUsingOpticID" = "Iniciar sesión con Optic ID";
 "loginUsingTouchID" = "Iniciar sesión con Touch ID";
@@ -1185,6 +1199,8 @@
 "passwordIsRequired" = "Se requiere contraseña.";
 "passwordMismatch" = "Las contraseñas no coinciden";
 "paste" = "Pegar";
+"payoutAsset" = "Activo de pago";
+"payoutPercentage" = "Porcentaje de pago";
 "peerDiscoveryInfoDescription" = "En tu otro dispositivo, abre la app y toca \"Escanear QR\" para conectarlo.";
 "peerDiscoveryInfoTitle" = "Escanea el QR en tus otros dispositivos";
 "peerDiscoveryScanDeviceDisclaimer" = "Escanea el QR con otro dispositivo. Se recomienda una configuración de 3 dispositivos, 2 son suficientes.";
@@ -1309,7 +1325,7 @@
 "referralOnboardingTitle1" = "Crea tu código de referido";
 "referralOnboardingTitle2" = "Compártelo con amigos";
 "referralOnboardingTitle3" = "Gana automáticamente recompensas de 10 bps en comisiones";
-"referralOnboardingTitle4" = "Usa el código de referido - Ahorra 5 bps";
+"referralOnboardingTitle4" = "Usa el código de referido - Ahorra un 10%";
 "referralProgram" = "Programa de Referidos";
 "referralProgramTooltipDescription" = "El programa de referidos se aplica a los intercambios de THORChain y funciona sobre la base del mejor esfuerzo. Para usar el referido de Vultisig, debes registrar un THORName. La tarifa de registro es de 10 RUNE más 1 RUNE por año, pagada a la red THORChain.";
 "referralRewardsBannerSubtitle" = "Agrega tu código de referido";
@@ -1346,6 +1362,10 @@
 "reviewYourVaultDevices" = "Revisa los dispositivos de tu bóveda";
 "rewardHistoryNodeAddress" = "Nodo: %@";
 "rewardHistoryUnavailable" = "Historial de Recompensas No Disponible";
+"rewardsPayout" = "Pago de recompensas";
+"rewardsPayoutCaption" = "Se paga el %d%% de tus recompensas de bond. El resto se añade a tu monto vinculado.";
+"rewardsPayoutCaptionNone" = "Todas tus recompensas de bond se añaden a tu monto vinculado.";
+"rewardsPayoutDescription" = "Recibe parte de tus recompensas de bond como pago en RUNE.";
 "rippleCustomTokenInvalidFormat" = "Ingresa un token XRP como currency.issuer: el código del token (p. ej. USD o SOLO) y luego la dirección del emisor.";
 "rippleFieldAmount" = "Cantidad";
 "rippleFieldDeliverMin" = "Deliver Min";
@@ -1521,6 +1541,7 @@
 "signer" = "Firmante";
 "signFasterThanEverBefore" = "Firma más rápido que nunca";
 "signingErrorTryAgain" = "Error al Firmar";
+"signingManyInputsNotice" = "Firmando %d entradas. Esto tarda más de lo habitual.";
 "signingMethod" = "Método de firma";
 "signingTransaction" = "Firmando transacción";
 "signTransaction" = "Firmar transacción";
@@ -1589,6 +1610,7 @@
 "success" = "Éxito";
 "successful" = "Exitosa";
 "successfully" = "exitosamente";
+"suiGasEstimateUnsettledError" = "La estimación de la comisión de red no dejaba de cambiar. Espera un momento y vuelve a intentarlo.";
 "suiMergeInto" = "Fusionar en";
 "suiMutable" = "Mutable";
 "suiObjectsTo" = "Objetos a";
@@ -1671,7 +1693,7 @@
 "swapKitErrorUnableToBuildTransaction" = "Esta ruta no está disponible actualmente, prueba con otro proveedor";
 "swapKitErrorUnsupportedShieldedTransaction" = "Vultisig no puede firmar transacciones blindadas de Zcash";
 "swapKitErrorUnsupportedTxType" = "El tipo de transacción %@ de SwapKit aún no está soportado en iOS";
-"swapKitErrorUnsupportedZcashVersion" = "Versión de transacción Zcash no compatible (versión %1$@, grupo %2$@) — solo se puede firmar Sapling v4";
+"swapKitErrorUnsupportedZcashVersion" = "Versión de transacción Zcash no compatible (versión %1$@, grupo %2$@) — solo se puede firmar v5 (NU5)";
 "swapKitStatusFailedReason" = "El intercambio falló en el rastreador de SwapKit";
 "swapKitStatusRefundedReason" = "El intercambio fue reembolsado a tu dirección de origen";
 "swapKitViewOnTracker" = "Ver en SwapKit Tracker";
@@ -1724,6 +1746,7 @@
 "tonStakingSelectPool" = "Seleccionar Pool";
 "tonUnstakeFullWithdrawalNotice" = "Los pools de nominadores de TON solo admiten el retiro total. Se retirará todo tu staking.";
 "tonWithdrawalPendingMessage" = "Retiro en curso. Tu %@ se desbloqueará alrededor del %@.";
+"tonWithdrawalPendingNoDateMessage" = "Retiro en curso. Tu %@ está bloqueado hasta que se complete.";
 "totalFee" = "Comisión total";
 "totalRewardsEarned" = "Total de Recompensas Ganadas";
 "touchIDUnlockTitle" = "Desbloqueo con Touch ID";

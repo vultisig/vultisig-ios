@@ -24,8 +24,8 @@ settings:
     DEVELOPMENT_TEAM: 5BP27CHH4Y
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: NO
-    MARKETING_VERSION: "1.50"
-    CURRENT_PROJECT_VERSION: "80"
+    MARKETING_VERSION: "1.52"
+    CURRENT_PROJECT_VERSION: "83"
     ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
     CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED: YES
     DEAD_CODE_STRIPPING: YES
@@ -103,16 +103,12 @@ packages:
     # Advanced for `Vault.public_key_mldsa65` (commondata#121), which carries the
     # ML-DSA-65 key; `public_key_mldsa44` stays for the obsolete 44 key.
     #
-    # This revision is the commit that merged commondata#121 into upstream `main`.
+    # This revision includes commondata#119 (`KeysignPayload.near_specific`)
+    # and commondata#121 (`Vault.public_key_mldsa65`) in upstream `main`.
     revision: a8a517bc448f60ef115c5eb928c8aeef3f1a34a0
   WalletCore:
     url: https://github.com/vultisig/walletcore-spm
-    # v4.7.1 is the correctly-cut release for wallet-core 4.7.0 (tag →
-    # 628900b25d…, walletcore-spm main), which adds the Cardano
-    # `CardanoSigningInput.auxiliaryData` field this feature needs. Do NOT use
-    # `exactVersion: 4.7.0` — that tag is mis-cut and resolves to the old
-    # 4.6.13 commit (6fe770f97…).
-    exactVersion: 4.7.1
+    exactVersion: 4.10.1
   ZIPFoundation:
     url: https://github.com/weichsel/ZIPFoundation
     from: 0.9.0

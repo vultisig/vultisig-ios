@@ -816,7 +816,9 @@ extension SwapDetailsViewModel {
     }
 
     var vultDiscountLabel: String {
-        SwapCryptoLogic.vultDiscountLabel(vultDiscountBps: vultDiscountBps)
+        SwapCryptoLogic.vultDiscountLabel(
+            quote: quote, vultDiscountBps: vultDiscountBps, referralDiscountBps: referralDiscountBps
+        )
     }
 
     var referralDiscountLabel: String {
@@ -841,6 +843,10 @@ extension SwapDetailsViewModel {
 
     var hasAppliedDiscounts: Bool {
         !vultDiscount.isEmpty || !referralDiscount.isEmpty
+    }
+
+    var showsDiscountAmounts: Bool {
+        SwapCryptoLogic.showsDiscountAmounts(quote: quote)
     }
 
     var priceImpactString: String {

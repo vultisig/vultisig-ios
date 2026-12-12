@@ -89,7 +89,8 @@ final class CosmosStakingDisplayFeeTests: XCTestCase {
         )
         let scaledGas = try CosmosStakingConfig.scaledFeeAmountBigInt(
             for: coin.chain,
-            msgCount: payload.msgCount
+            msgCount: payload.msgCount,
+            opType: payload.opType
         )
         return tx.copy(gas: scaledGas)
     }
@@ -208,11 +209,11 @@ final class CosmosStakingDisplayFeeTests: XCTestCase {
         let entry = try CosmosStakingConfig.entry(for: .qbtc)
         for count in [1, 2, 3, 8] {
             XCTAssertEqual(
-                try CosmosStakingConfig.scaledFeeAmount(for: .qbtc, msgCount: count),
+                try CosmosStakingConfig.scaledFeeAmount(for: .qbtc, msgCount: count, opType: .withdrawRewards),
                 entry.feeAmount * UInt64(count)
             )
             XCTAssertEqual(
-                try CosmosStakingConfig.scaledGasLimit(for: .qbtc, msgCount: count),
+                try CosmosStakingConfig.scaledGasLimit(for: .qbtc, msgCount: count, opType: .withdrawRewards),
                 entry.gasLimit * UInt64(count)
             )
         }
@@ -224,7 +225,7 @@ final class CosmosStakingDisplayFeeTests: XCTestCase {
         let signedGas = try Self.signedGasLimit(payload: payload)
         XCTAssertEqual(
             signedGas,
-            try CosmosStakingConfig.scaledGasLimit(for: .qbtc, msgCount: payload.msgCount)
+            try CosmosStakingConfig.scaledGasLimit(for: .qbtc, msgCount: payload.msgCount, opType: payload.opType)
         )
     }
 
@@ -232,16 +233,45 @@ final class CosmosStakingDisplayFeeTests: XCTestCase {
 
     func testTerraSingleMsgDisplayFeeMatchesConfig() throws {
         let entry = try CosmosStakingConfig.entry(for: .terra)
-        let scaled = try CosmosStakingConfig.scaledFeeAmountBigInt(for: .terra, msgCount: 1)
+        let scaled = try CosmosStakingConfig.scaledFeeAmountBigInt(for: .terra, msgCount: 1, opType: .delegate)
         XCTAssertEqual(scaled, BigInt(entry.feeAmount))
         XCTAssertGreaterThan(scaled, .zero, "Terra staking verify must not display a 0 fee either")
     }
 
     func testTerraClassicSingleMsgDisplayFeeMatchesConfig() throws {
         let entry = try CosmosStakingConfig.entry(for: .terraClassic)
-        let scaled = try CosmosStakingConfig.scaledFeeAmountBigInt(for: .terraClassic, msgCount: 1)
+        let scaled = try CosmosStakingConfig.scaledFeeAmountBigInt(for: .terraClassic, msgCount: 1, opType: .delegate)
         XCTAssertEqual(scaled, BigInt(entry.feeAmount))
         XCTAssertGreaterThan(scaled, .zero)
+    }
+
+    // MARK: - Redelegate has its own gas / fee (#5737)
+
+    func testTerraRedelegateGasAndFee() throws {
+        XCTAssertEqual(try CosmosStakingConfig.scaledGasLimit(for: .terra, msgCount: 1, opType: .redelegate), 800_000)
+        XCTAssertEqual(try CosmosStakingConfig.scaledFeeAmount(for: .terra, msgCount: 1, opType: .redelegate), 20_000)
+        XCTAssertEqual(try CosmosStakingConfig.scaledFeeAmountBigInt(for: .terra, msgCount: 1, opType: .redelegate), BigInt(20_000))
+    }
+
+    func testTerraClassicRedelegateGasAndFee() throws {
+        XCTAssertEqual(try CosmosStakingConfig.scaledGasLimit(for: .terraClassic, msgCount: 1, opType: .redelegate), 4_000_000)
+        XCTAssertEqual(try CosmosStakingConfig.scaledFeeAmount(for: .terraClassic, msgCount: 1, opType: .redelegate), 133_333_334)
+    }
+
+    func testNonRedelegateOpsKeepOldGasAndFee() throws {
+        for op in [CosmosStakingOpType.delegate, .undelegate] {
+            XCTAssertEqual(try CosmosStakingConfig.scaledGasLimit(for: .terra, msgCount: 1, opType: op), 400_000)
+            XCTAssertEqual(try CosmosStakingConfig.scaledFeeAmount(for: .terra, msgCount: 1, opType: op), 10_000)
+            XCTAssertEqual(try CosmosStakingConfig.scaledGasLimit(for: .terraClassic, msgCount: 1, opType: op), 2_000_000)
+        }
+        // Batched claim scales the unchanged base.
+        XCTAssertEqual(try CosmosStakingConfig.scaledGasLimit(for: .terra, msgCount: 3, opType: .withdrawRewards), 1_200_000)
+        XCTAssertEqual(try CosmosStakingConfig.scaledFeeAmount(for: .terraClassic, msgCount: 3, opType: .withdrawRewards), 400_000_002)
+    }
+
+    func testQBTCRedelegateUnchanged() throws {
+        XCTAssertEqual(try CosmosStakingConfig.scaledGasLimit(for: .qbtc, msgCount: 1, opType: .redelegate), 1_000_000)
+        XCTAssertEqual(try CosmosStakingConfig.scaledFeeAmount(for: .qbtc, msgCount: 1, opType: .redelegate), 800)
     }
 }
 

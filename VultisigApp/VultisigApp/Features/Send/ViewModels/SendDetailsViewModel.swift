@@ -310,6 +310,21 @@ final class SendDetailsViewModel {
         return detectedCoin
     }
 
+    /// Follows a chain change: keeps a coin already on that chain (a token
+    /// picked on another chain moves `selectedChain` itself), otherwise
+    /// switches to the chain's native coin when the vault has it.
+    func onSelectedChainChange(to chain: Chain?) {
+        if coin.chain == chain {
+            fromAddress = coin.address
+            return
+        }
+        guard let nativeCoin = vault.coins.first(where: { $0.chain == chain && $0.isNativeToken }) else {
+            return
+        }
+        fromAddress = nativeCoin.address
+        coin = nativeCoin
+    }
+
     // MARK: - Derived state
 
     /// Continue button is disabled while either async path is running, or while
@@ -559,15 +574,20 @@ final class SendDetailsViewModel {
         markInvalidRecipient()
     }
 
-    func validateToAddress() async -> Bool {
+    /// Returns `nil` when the recipient or chain changed during the lookup:
+    /// the verdict is for text no longer in the field, so nothing is committed.
+    func validateToAddress() async -> Bool? {
         guard !toAddress.isEmpty else { return false }
         normalizeRippleXAddressIfNeeded()
         let originalInput = toAddress
+        let originalChain = coin.chain
         do {
-            let resolvedAddress = try await addressResolver(originalInput, coin.chain)
+            let resolvedAddress = try await addressResolver(originalInput, originalChain)
+            guard toAddress == originalInput, coin.chain == originalChain else { return nil }
             commitResolvedAddress(originalInput: originalInput, resolvedAddress: resolvedAddress)
             return true
         } catch {
+            guard toAddress == originalInput, coin.chain == originalChain else { return nil }
             isNamespaceResolved = false
             return false
         }
@@ -1237,7 +1257,9 @@ final class SendDetailsViewModel {
     }
 
     func validateAddressResolved() async -> Bool {
-        guard await validateToAddress() else {
+        // nil = superseded by an edit: fail the submit without a false error.
+        guard let resolved = await validateToAddress() else { return false }
+        guard resolved else {
             setAddressError(message: "invalidRecipientAddressError")
             return false
         }

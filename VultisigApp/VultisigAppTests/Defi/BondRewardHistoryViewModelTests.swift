@@ -83,6 +83,27 @@ final class BondRewardHistoryViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.history.isEmpty)
     }
 
+    func testChurnsThatPaidNothingAreNotShown() async {
+        let interactor = MockBondInteractor()
+        interactor.rewardHistoryStub = [
+            BondRewardHistoryEntry(churnHeight: 300, churnDate: Date(), amount: 10),
+            BondRewardHistoryEntry(churnHeight: 200, churnDate: Date(), amount: 0)
+        ]
+        let viewModel = BondRewardHistoryViewModel(
+            vault: .example,
+            chain: .thorChain,
+            coin: .example,
+            node: makeNode(),
+            interactor: interactor
+        )
+
+        viewModel.load()
+        await waitUntil { !viewModel.isLoading }
+
+        XCTAssertEqual(viewModel.history.map(\.id), [300])
+        XCTAssertNil(viewModel.loadError)
+    }
+
     func testLoadIfNeededDoesNotRefetchOnceHistoryIsLoaded() async {
         let interactor = MockBondInteractor()
         interactor.rewardHistoryStub = [BondRewardHistoryEntry(churnHeight: 100, churnDate: Date(), amount: 1)]

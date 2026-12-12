@@ -3,6 +3,7 @@
 //  VultisigApp
 //
 
+import BigInt
 import Foundation
 
 /// Endpoints on the public TonAPI host. Kept separate from `TonAPI`, which
@@ -172,5 +173,15 @@ struct TonAccountStakingInfo: Decodable {
         case pendingDeposit = "pending_deposit"
         case pendingWithdraw = "pending_withdraw"
         case readyWithdraw = "ready_withdraw"
+    }
+}
+
+extension TonAccountStakingInfo {
+    /// Everything the member still has in the pool, in nanotons. A Whales pool
+    /// keeps a requested withdrawal inside `amount` until the round settles, so
+    /// `pendingWithdraw` counts only when `amount` is 0 (how a `tf` pool reports
+    /// it). A settled, unclaimed withdrawal sits in `readyWithdraw`.
+    var totalStake: BigInt {
+        BigInt(amount > 0 ? amount : pendingWithdraw) + BigInt(pendingDeposit) + BigInt(readyWithdraw)
     }
 }

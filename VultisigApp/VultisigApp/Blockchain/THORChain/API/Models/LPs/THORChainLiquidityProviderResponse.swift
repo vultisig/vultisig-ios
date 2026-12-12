@@ -8,11 +8,14 @@
 import Foundation
 
 /// Response from /thorchain/pool/{asset-id}/liquidity_provider/{wallet-address}
+///
+/// thornode omits `rune_address` and `last_add_height` when the address has no
+/// record, and `asset_address` on a RUNE-only record.
 struct THORChainLiquidityProviderResponse: Codable {
     let asset: String
-    let runeAddress: String
-    let assetAddress: String
-    let lastAddHeight: Int64
+    let runeAddress: String?
+    let assetAddress: String?
+    let lastAddHeight: Int64?
     let units: String
     let pendingRune: String
     let pendingAsset: String

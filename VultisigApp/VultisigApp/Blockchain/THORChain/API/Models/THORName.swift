@@ -43,3 +43,11 @@ struct THORNameAlias: Decodable, Hashable {
     let chain: String
     let address: String?
 }
+
+struct AffiliateHistoryResponse: Decodable {
+    struct Meta: Decodable {
+        let volume: String
+    }
+
+    let meta: Meta
+}

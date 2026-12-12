@@ -200,7 +200,8 @@ final class SwapKitTokensDecodingTests: XCTestCase {
             SwapKitAssetCatalog.buildSnapshot(
                 responses: [
                     SwapKitTokensResponse(provider: "FLASHNET", count: tokens.count, tokens: tokens)
-                ]
+                ],
+                unreadProviderChainIds: []
             )
         )
 
@@ -217,6 +218,45 @@ final class SwapKitTokensDecodingTests: XCTestCase {
 
         XCTAssertEqual(hoodIdentifier, "HOOD.ETH")
         XCTAssertEqual(hyperIdentifier, "HYPEREVM.USDC-\(usdcContract)")
+    }
+
+    /// ONEINCH lists USDT and USDC, NEAR lists only USDT: the pair has a
+    /// shared provider, while USDC against a NEAR-only asset does not.
+    func testCatalogTracksWhichProvidersListEachAsset() async throws {
+        let payload = """
+        [
+          {"provider": "oneinch", "count": 2, "tokens": [
+            {"chain":"ETH","chainId":"1","address":"0xdAC17F958D2ee523a2206206994597C13D831ec7","ticker":"USDT","identifier":"ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7","name":"Tether","decimals":6,"logoURI":"","coingeckoId":"tether"},
+            {"chain":"ETH","chainId":"1","address":"0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48","ticker":"USDC","identifier":"ETH.USDC-0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48","name":"USDC","decimals":6,"logoURI":"","coingeckoId":"usd-coin"}
+          ]},
+          {"provider": "NEAR", "count": 2, "tokens": [
+            {"chain":"ETH","chainId":"1","address":"0xdAC17F958D2ee523a2206206994597C13D831ec7","ticker":"USDT","identifier":"ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7","name":"Tether","decimals":6,"logoURI":"","coingeckoId":"tether"},
+            {"chain":"ETH","chainId":"1","address":"","ticker":"ETH","identifier":"ETH.ETH","name":"Ether","decimals":18,"logoURI":"","coingeckoId":"ethereum"}
+          ]}
+        ]
+        """.data(using: .utf8) ?? Data()
+        let responses = try JSONDecoder().decode([SwapKitTokensResponse].self, from: payload)
+        let catalog = SwapKitAssetCatalog()
+        await catalog.setSnapshot(SwapKitAssetCatalog.buildSnapshot(responses: responses, unreadProviderChainIds: []))
+        let usdt = SwapKitAssetKey(chain: .ethereum, contractAddress: "0xdac17f958d2ee523a2206206994597c13d831ec7", isNativeToken: false)
+        let usdc = SwapKitAssetKey(chain: .ethereum, contractAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", isNativeToken: false)
+        let eth = SwapKitAssetKey(chain: .ethereum, contractAddress: "", isNativeToken: true)
+
+        let usdtUsdc = await catalog.sharesProvider(usdt, usdc)
+        let usdtEth = await catalog.sharesProvider(usdt, eth)
+        let usdcEth = await catalog.sharesProvider(usdc, eth)
+
+        XCTAssertTrue(usdtUsdc)
+        XCTAssertTrue(usdtEth)
+        XCTAssertFalse(usdcEth)
+
+        await catalog.setSnapshot(SwapKitAssetCatalog.buildSnapshot(responses: responses, unreadProviderChainIds: [["56"]]))
+        let usdcEthWithUnreadElsewhere = await catalog.sharesProvider(usdc, eth)
+        XCTAssertFalse(usdcEthWithUnreadElsewhere, "an unread provider without Ethereum cannot list either")
+
+        await catalog.setSnapshot(SwapKitAssetCatalog.buildSnapshot(responses: responses, unreadProviderChainIds: [["1", "56"]]))
+        let usdcEthWithUnreadOnChain = await catalog.sharesProvider(usdc, eth)
+        XCTAssertTrue(usdcEthWithUnreadOnChain, "an unread provider on Ethereum might list both, so fail open")
     }
 
     func testMergeByChainDedupesByIdentifier() throws {

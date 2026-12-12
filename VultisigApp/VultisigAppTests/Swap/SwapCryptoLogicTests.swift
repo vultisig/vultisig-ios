@@ -15,17 +15,111 @@ final class SwapCryptoLogicTests: XCTestCase {
 
     // MARK: - Amount conversions
 
-    func testFromAmountDecimalParsesString() {
-        XCTAssertEqual(SwapCryptoLogic.fromAmountDecimal(fromAmount: "1.5"), Decimal(string: "1.5"))
-    }
-
-    func testFromAmountDecimalEmptyReturnsZero() {
-        XCTAssertEqual(SwapCryptoLogic.fromAmountDecimal(fromAmount: ""), .zero)
-    }
-
     func testAmountInCoinDecimalScalesByCoinDecimals() {
         let btc = makeCoin(.bitcoin, ticker: "BTC", decimals: 8, isNative: true)
-        XCTAssertEqual(SwapCryptoLogic.amountInCoinDecimal(fromAmount: "1.5", fromCoin: btc), BigInt(150_000_000))
+        XCTAssertEqual(SwapCryptoLogic.amountInCoinDecimal(fromAmount: Decimal(string: "1.5") ?? 0, fromCoin: btc), BigInt(150_000_000))
+    }
+
+    /// The signed amount is the form's `Decimal`. The locale guard is the type:
+    /// no String overload is left to re-parse it (de_DE read "12.345" as 12345).
+    func testBroadcastAmountIsTheParsedDecimal() throws {
+        let rune = makeCoin(.thorChain, ticker: "RUNE", decimals: 8, isNative: true)
+        rune.rawBalance = "100000000000"
+        let amount = try XCTUnwrap(Decimal(string: "12.345"))
+        let transaction = SwapTransaction(
+            fromCoin: rune,
+            toCoin: makeBTC(),
+            fromAmount: amount,
+            kind: .market(nil),
+            gas: 0,
+            gasLimit: 0,
+            thorchainFee: 0,
+            vultDiscountBps: 0,
+            referralDiscountBps: 0,
+            feeCoin: rune,
+            advancedSettings: .default
+        )
+
+        XCTAssertEqual(transaction.amountInCoinDecimal, BigInt(1_234_500_000))
+        XCTAssertNil(SwapCryptoLogic.balanceError(
+            fromCoin: rune, feeCoin: rune, amount: transaction.fromAmount, fee: 0
+        ))
+    }
+
+    /// Locale-independent: the de_DE form input "12,345" must reach the broadcast
+    /// amount as 12.345, and the dot-decimal `description` must never be fed back
+    /// through a de_DE parse (which reads it as 12345).
+    func testGermanFormInputBroadcastsParsedDecimalNotReparse() throws {
+        let de = Locale(identifier: "de_DE")
+        let rune = makeCoin(.thorChain, ticker: "RUNE", decimals: 8, isNative: true)
+        rune.rawBalance = "100000000000"
+
+        let parsed = try XCTUnwrap("12,345".parseInput(locale: de))
+        XCTAssertEqual(parsed, try XCTUnwrap(Decimal(string: "12.345")))
+        XCTAssertEqual(SwapCryptoLogic.amountInCoinDecimal(fromAmount: parsed, fromCoin: rune), BigInt(1_234_500_000))
+
+        // The hazard the old String overloads had: documents why the type guard exists.
+        XCTAssertEqual(try XCTUnwrap(parsed.description.parseInput(locale: de)), 12_345)
+    }
+
+    // MARK: - Price impact
+
+    func testSwapKitNegativePriceImpactDisplaysAsNegativeLoss() {
+        let lossQuote = makeSwapKitQuote(fee: nil, priceImpact: -0.05)
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(quote: lossQuote),
+            "-5.00% (\("swap.price_impact.high".localized))"
+        )
+        XCTAssertEqual(SwapCryptoLogic.priceImpactColor(quote: lossQuote), Theme.colors.alertError)
+
+        let smallLossQuote = makeSwapKitQuote(fee: nil, priceImpact: -0.002381)
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(quote: smallLossQuote),
+            "-0.24% (\("swap.price_impact.good".localized))"
+        )
+        XCTAssertEqual(SwapCryptoLogic.priceImpactColor(quote: smallLossQuote), Theme.colors.alertSuccess)
+
+        let favorableQuote = makeSwapKitQuote(fee: nil, priceImpact: 0.0039)
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(quote: favorableQuote),
+            "+0.39% (\("swap.price_impact.good".localized))"
+        )
+    }
+
+    func testThorchainPriceImpactFormattingAndRoundingThresholds() {
+        let goodQuote = SwapQuote.thorchain(makeThorQuote(slippageBps: 20))
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(quote: goodQuote),
+            "-0.20% (\("swap.price_impact.good".localized))"
+        )
+        XCTAssertEqual(SwapCryptoLogic.priceImpactColor(quote: goodQuote), Theme.colors.alertSuccess)
+
+        let zeroQuote = SwapQuote.thorchain(makeThorQuote(slippageBps: 0))
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(quote: zeroQuote),
+            "0.00% (\("swap.price_impact.good".localized))"
+        )
+
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(impact: Decimal(string: "0.00004")),
+            "0.00% (\("swap.price_impact.good".localized))"
+        )
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(impact: Decimal(string: "0.00999")),
+            "-1.00% (\("swap.price_impact.average".localized))"
+        )
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactColor(impact: Decimal(string: "0.00999")),
+            Theme.colors.alertWarning
+        )
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactString(impact: Decimal(string: "0.02999")),
+            "-3.00% (\("swap.price_impact.high".localized))"
+        )
+        XCTAssertEqual(
+            SwapCryptoLogic.priceImpactColor(impact: Decimal(string: "0.02999")),
+            Theme.colors.alertError
+        )
     }
 
     // MARK: - fee
@@ -485,8 +579,10 @@ final class SwapCryptoLogicTests: XCTestCase {
     private func makeSwapKitQuote(
         fee: BigInt?,
         gasHex: String = "0x30d40",
-        gasPriceHex: String = "0x4a817c800"
+        gasPriceHex: String = "0x4a817c800",
+        priceImpact: Double? = nil
     ) -> SwapQuote {
+        let priceImpactField = priceImpact.map { ", \"priceImpact\": \($0)" } ?? ""
         let json = """
         {
           "swapId": "swap-1",
@@ -500,7 +596,7 @@ final class SwapCryptoLogicTests: XCTestCase {
           "sourceAddress": "bc1from",
           "destinationAddress": "0xto",
           "targetAddress": "0xtarget",
-          "meta": { "txType": "EVM" },
+          "meta": { "txType": "EVM"\(priceImpactField) },
           "tx": {
             "from": "0xfrom",
             "to": "0xto",
@@ -521,7 +617,8 @@ final class SwapCryptoLogicTests: XCTestCase {
     private func makeThorQuote(
         expectedAmountOut: String = "0",
         feesTotal: String = "0",
-        router: String? = nil
+        router: String? = nil,
+        slippageBps: Int? = nil
     ) -> ThorchainSwapQuote {
         ThorchainSwapQuote(
             dustThreshold: nil,
@@ -533,7 +630,7 @@ final class SwapCryptoLogicTests: XCTestCase {
                 outbound: "0",
                 total: feesTotal,
                 liquidity: nil,
-                slippageBps: nil,
+                slippageBps: slippageBps,
                 totalBps: nil
             ),
             inboundAddress: nil,

@@ -44,6 +44,7 @@ struct SwapReviewSummary {
     let provider: (name: String, logo: String)?
     /// Absent for a limit order, which executes at its target price.
     let slippage: String?
+    var priceImpact: FeeLine? = nil
     let totalFee: String?
     let feeLines: [FeeLine]
     /// A limit order's only fee: the source-chain network fee.
@@ -99,6 +100,13 @@ extension SwapReviewSummary {
 
         provider = transaction.providerDisplayName.map { (name: $0, logo: $0) }
         slippage = transaction.isLimit ? nil : transaction.advancedSettings.slippage.displayValue
+        priceImpact = !transaction.priceImpactString.isEmpty
+            ? FeeLine(
+                label: "swap.price_impact".localized,
+                value: transaction.priceImpactString,
+                valueColor: transaction.priceImpactColor
+            )
+            : nil
 
         totalFee = transaction.showTotalFees ? transaction.totalFeeString : nil
         var lines: [FeeLine] = []
@@ -108,8 +116,8 @@ extension SwapReviewSummary {
                 value: "\(transaction.swapGasString) (\(transaction.approveFeeString))"
             ))
         }
-        // Gross list-rate Vultisig fee; applied savings are itemised below and
-        // the total stays the net charge.
+        // Gross list-rate Vultisig fee; each applied saving below states the
+        // money it takes off, so the rows subtract to the net total.
         if transaction.showAffiliateFeeRow {
             lines.append(FeeLine(label: transaction.swapFeeLabel, value: transaction.baseAffiliateFee))
         }
@@ -119,18 +127,15 @@ extension SwapReviewSummary {
         if !transaction.vultDiscount.isEmpty {
             lines.append(FeeLine(
                 label: transaction.vultDiscountLabel,
-                value: nil,
+                value: transaction.showsDiscountAmounts ? transaction.vultDiscount : nil,
                 icon: .vultTier(VultDiscountTier.from(bpsDiscount: transaction.vultDiscountBps)?.icon)
             ))
         }
         if !transaction.referralDiscount.isEmpty {
-            lines.append(FeeLine(label: transaction.referralDiscountLabel, value: nil, icon: .referral))
-        }
-        if !transaction.priceImpactString.isEmpty {
             lines.append(FeeLine(
-                label: "swap.price_impact".localized,
-                value: transaction.priceImpactString,
-                valueColor: transaction.priceImpactColor
+                label: transaction.referralDiscountLabel,
+                value: transaction.showsDiscountAmounts ? transaction.referralDiscount : nil,
+                icon: .referral
             ))
         }
         feeLines = lines
