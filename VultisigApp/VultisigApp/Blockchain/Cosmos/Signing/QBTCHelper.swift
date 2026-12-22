@@ -21,6 +21,7 @@ struct QBTCHelper {
     let gasLimit: UInt64
 
     static let pubKeyTypeURL = "/cosmos.crypto.mldsa.PubKey"
+    static let defaultGasLimit: UInt64 = 300_000
 
     // Cosmos message type URLs
     private static let msgSendTypeURL = "/cosmos.bank.v1beta1.MsgSend"
@@ -32,7 +33,7 @@ struct QBTCHelper {
         QBTCHelper(
             chainID: QBTCChain.chainID,
             denom: "qbtc",
-            gasLimit: 300_000
+            gasLimit: defaultGasLimit
         )
     }
 

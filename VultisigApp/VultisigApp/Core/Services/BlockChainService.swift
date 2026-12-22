@@ -1095,6 +1095,14 @@ private extension BlockChainService {
                 )
             case .noble:
                 gas = 20000
+            case .qbtc:
+                if action == .transfer, transactionType == .unspecified, coin.isNativeToken, !isDeposit, signData == nil {
+                    let sendGasLimit = QBTCHelper.defaultGasLimit
+                    gas = try await service.fetchQbtcSendFee(gasLimit: sendGasLimit)
+                    dynamicGasLimit = sendGasLimit
+                } else {
+                    gas = QBTCNativeSendFee.fallback
+                }
             default:
                 gas = 7500
             }

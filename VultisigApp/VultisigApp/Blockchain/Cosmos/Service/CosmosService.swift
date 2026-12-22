@@ -96,6 +96,10 @@ enum CosmosService {
         return try await service.fetchAccountNumber(address)
     }
 
+    func fetchQbtcSendFee(gasLimit: UInt64) async throws -> UInt64 {
+        try await service.fetchQbtcSendFee(gasLimit: gasLimit)
+    }
+
     /// Terra Classic's live proportional burn-tax rate (`x/tax` module). Returns
     /// a conservative fallback on failure (fails closed).
     func fetchTerraClassicBurnTaxRate() async -> Decimal {
