@@ -131,6 +131,7 @@ struct CosmosServiceStruct {
             return QBTCNativeSendFee.amount(minimumGasPrice: response.data.minimumGasPrice, gasLimit: gasLimit)
         } catch {
             try Task.checkCancellation()
+            logger.warning("QBTC node config fetch failed, using fallback fee: \(error.localizedDescription, privacy: .public)")
             return QBTCNativeSendFee.fallback
         }
     }

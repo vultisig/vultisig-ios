@@ -24,6 +24,10 @@ final class QBTCNativeSendFeeTests: XCTestCase {
         }
     }
 
+    func testFallsBackWhenTheFirstQBTCPriceIsOutOfRange() {
+        XCTAssertEqual(QBTCNativeSendFee.amount(minimumGasPrice: "1000qbtc,0.0025qbtc", gasLimit: 300_000), 7_500)
+    }
+
     func testFetchesTheNodeConfigAndPricesTheSend() async throws {
         let service = makeService(json: #"{"minimum_gas_price":"0.0025qbtc"}"#)
         let fee = try await service.fetchQbtcSendFee(gasLimit: QBTCHelper.defaultGasLimit)
