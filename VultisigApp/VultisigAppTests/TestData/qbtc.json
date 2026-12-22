@@ -1,6 +1,6 @@
 [
   {
-    "name": "Send QBTC",
+    "name": "Send QBTC (chain ID qbtc-1)",
     "keysign_payload": {
       "coin": {
         "chain": "QBTC",
