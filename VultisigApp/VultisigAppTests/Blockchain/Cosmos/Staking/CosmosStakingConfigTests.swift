@@ -90,7 +90,7 @@ final class CosmosStakingConfigTests: XCTestCase {
 
     func testQBTCEntryMatchesContract() throws {
         let entry = try CosmosStakingConfig.entry(for: .qbtc)
-        XCTAssertEqual(entry.chainId, "qbtc")
+        XCTAssertEqual(entry.chainId, "qbtc-1")
         // `qbtc` is lowercase and NOT a micro-denom (8 decimals) — verified on
         // the live qbtc LCD `staking/params.bond_denom`.
         XCTAssertEqual(entry.bondDenom, "qbtc")
