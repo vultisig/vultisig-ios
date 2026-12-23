@@ -1222,6 +1222,7 @@
 "position" = "Position";
 "positions" = "Positions";
 "positiveAmountError" = "Amount must be a positive number. Try again.";
+"postQuantumKeyRequired" = "This vault has no ML-DSA-65 key. Generate a new post-quantum key in the vault's advanced settings.";
 "prepareKeysignMessagesFailed" = "Failed to prepare messages for keysigning. Error: %@";
 "preparingVaultText1" = "Multi-factor security, ";
 "preparingVaultText2" = "removing the single-point of failure";

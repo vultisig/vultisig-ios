@@ -505,6 +505,11 @@ class JoinKeysignViewModel: ObservableObject {
                 self.status = .KeysignSameDeviceShare
                 return
             }
+            if keysignPayload.coin.chain.signingKeyType == .MLDSA, (vault.publicKeyMLDSA65 ?? "").isEmpty {
+                self.errorMsg = "postQuantumKeyRequired".localized
+                self.status = .FailedToStart
+                return
+            }
             // only compare libType when it is not empty
             if !keysignPayload.libType.isEmpty {
                 let libType = vault.libType ?? .GG20

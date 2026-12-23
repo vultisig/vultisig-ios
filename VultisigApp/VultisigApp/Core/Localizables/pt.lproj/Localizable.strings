@@ -1222,6 +1222,7 @@
 "position" = "Posição";
 "positions" = "Posições";
 "positiveAmountError" = "A quantidade deve ser um número positivo. Tente novamente.";
+"postQuantumKeyRequired" = "Este cofre não tem uma chave ML-DSA-65. Gere uma nova chave pós-quântica nas configurações avançadas do cofre.";
 "prepareKeysignMessagesFailed" = "Não foi possível preparar as mensagens para o keysigning. Erro: %@";
 "preparingVaultText1" = "Segurança multifatorial, ";
 "preparingVaultText2" = "eliminando o ponto único de falha";

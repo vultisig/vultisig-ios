@@ -109,7 +109,8 @@ struct AppMigrationService {
             StakePositionCeilingMigration(),
             RemoveKujiraMigration(),
             RemoveKujiraMigration(chain: .blast, version: 7),
-            SuiSendDecimalsMigration()
+            SuiSendDecimalsMigration(),
+            RemoveLegacyMLDSACoinsMigration()
         ]
     }
 }

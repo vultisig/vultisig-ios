@@ -1222,6 +1222,7 @@
 "position" = "仓位";
 "positions" = "仓位";
 "positiveAmountError" = "金额必须是正数。请重试";
+"postQuantumKeyRequired" = "此保险库没有 ML-DSA-65 密钥。请在保险库的高级设置中生成新的后量子密钥。";
 "prepareKeysignMessagesFailed" = "为 keysigning 准备消息失败。错误：%@";
 "preparingVaultText1" = "多因素安全，";
 "preparingVaultText2" = "消除单点故障";
