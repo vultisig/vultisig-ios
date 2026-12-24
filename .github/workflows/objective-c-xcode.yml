@@ -47,26 +47,16 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)"
 
-      - name: Cache SwiftPM
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      # Content-addressed compile cache. A restored DerivedData doesn't work here:
+      # a fresh checkout has new mtimes, so Xcode rebuilds everything anyway.
+      - name: Restore compile cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
-            VultisigApp/.build
-            VultisigApp/SourcePackages
-          key: ${{ runner.os }}-spm-${{ hashFiles('**/Package.resolved') }}
-          restore-keys: |
-            ${{ runner.os }}-spm-
-
-      - name: Cache DerivedData (macOS)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: VultisigApp/DerivedData
-          # New cache per commit; restore the most recent one for the same
-          # resolved dependency set so unchanged modules aren't recompiled.
-          key: ${{ runner.os }}-dd-macos-${{ hashFiles('**/Package.resolved') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-dd-macos-${{ hashFiles('**/Package.resolved') }}-
-            ${{ runner.os }}-dd-macos-
+            VultisigApp/DerivedData/CompilationCache.noindex
+            VultisigApp/DerivedData/SourcePackages
+          key: xcode27-macos-${{ github.sha }}
+          restore-keys: xcode27-macos-
 
       - name: Build & analyze for macOS
         working-directory: VultisigApp
@@ -89,7 +79,20 @@ jobs:
             ONLY_ACTIVE_ARCH=YES \
             DEBUG_INFORMATION_FORMAT=dwarf \
             ASSETCATALOG_COMPILER_SKIP_APP_STORE_DEPLOYMENT=YES \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            COMPILATION_CACHE_LIMIT_SIZE=3G \
             | xcpretty -c && exit ${PIPESTATUS[0]}
+
+      # Saved from main only: PR runs can read main's cache, and skipping the
+      # upload keeps them fast and keeps the repo under its cache quota.
+      - name: Save compile cache
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            VultisigApp/DerivedData/CompilationCache.noindex
+            VultisigApp/DerivedData/SourcePackages
+          key: xcode27-macos-${{ github.sha }}
 
   # ---------------------------------------------------------------------------
   # iOS: build + static analysis + unit tests (iOS Simulator). Runs in parallel
@@ -120,24 +123,24 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)"
 
-      - name: Cache SwiftPM
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      # First boot of a simulator on a hosted runner takes minutes. Start it now so
+      # it happens while the app compiles instead of after.
+      - name: Boot simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -er '[.devices["com.apple.CoreSimulator.SimRuntime.iOS-27-0"][] | select(.name == "iPhone 18 Pro Max")][0].udid')
+          xcrun simctl boot "$udid"
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+
+      # Content-addressed compile cache. A restored DerivedData doesn't work here:
+      # a fresh checkout has new mtimes, so Xcode rebuilds everything anyway.
+      - name: Restore compile cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
-            VultisigApp/.build
-            VultisigApp/SourcePackages
-          key: ${{ runner.os }}-spm-${{ hashFiles('**/Package.resolved') }}
-          restore-keys: |
-            ${{ runner.os }}-spm-
-
-      - name: Cache DerivedData (iOS)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: VultisigApp/DerivedData
-          key: ${{ runner.os }}-dd-ios-${{ hashFiles('**/Package.resolved') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-dd-ios-${{ hashFiles('**/Package.resolved') }}-
-            ${{ runner.os }}-dd-ios-
+            VultisigApp/DerivedData/CompilationCache.noindex
+            VultisigApp/DerivedData/SourcePackages
+          key: xcode27-ios-${{ github.sha }}
+          restore-keys: xcode27-ios-
 
       - name: Build, analyze & test for iOS
         working-directory: VultisigApp
@@ -146,7 +149,7 @@ jobs:
           xcodebuild build analyze test \
             -scheme "$SCHEME" \
             -project "$PROJECT" \
-            -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max,OS=27.0' \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -derivedDataPath DerivedData \
             -skipMacroValidation \
             -skipPackagePluginValidation \
@@ -154,4 +157,17 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             ONLY_ACTIVE_ARCH=YES \
             ASSETCATALOG_COMPILER_SKIP_APP_STORE_DEPLOYMENT=YES \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            COMPILATION_CACHE_LIMIT_SIZE=3G \
             | xcpretty -c && exit ${PIPESTATUS[0]}
+
+      # Saved from main only: PR runs can read main's cache, and skipping the
+      # upload keeps them fast and keeps the repo under its cache quota.
+      - name: Save compile cache
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            VultisigApp/DerivedData/CompilationCache.noindex
+            VultisigApp/DerivedData/SourcePackages
+          key: xcode27-ios-${{ github.sha }}
