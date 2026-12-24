@@ -33,6 +33,10 @@ enum QBTCClaimBlockedReason: Hashable {
     /// Chain returned `ClaimWithProofDisabled > 0`. Or query failed —
     /// fail-closed.
     case killSwitchClosed
+    /// The genesis snapshot still has chunks to load.
+    case snapshotLoading
+    /// The snapshot readiness query failed. Claiming stays disabled until retry.
+    case snapshotCheckFailed
     /// The vault is missing a coin we need (BTC or QBTC).
     case missingCoin(chainName: String)
     /// Claim flow rejected the BTC address (e.g. P2TR, testnet).
@@ -154,7 +158,7 @@ final class QBTCClaimViewModel: ObservableObject {
     }
 
     var canConfirm: Bool {
-        !selectedIds.isEmpty && selectedIds.count <= QBTCClaimConfig.maxClaimUtxos
+        state == .selecting && !isLoading && !selectedIds.isEmpty && selectedIds.count <= QBTCClaimConfig.maxClaimUtxos
     }
 
     /// Dynamic CTA title: "Claim All" when the current selection covers
@@ -218,17 +222,26 @@ final class QBTCClaimViewModel: ObservableObject {
             return
         }
 
-        async let killSwitchTask = chainService.isClaimWithProofDisabled()
-        async let utxosTask = fetchUtxos(btcCoin: btcCoin)
-
         do {
-            let (disabled, fetchedUtxos) = try await (killSwitchTask, utxosTask)
-
-            if disabled {
+            if try await chainService.isClaimWithProofDisabled() {
                 state = .blocked(reason: .killSwitchClosed)
                 return
             }
 
+            do {
+                guard try await chainService.isGenesisSnapshotLoaded() else {
+                    state = .blocked(reason: .snapshotLoading)
+                    return
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                state = .blocked(reason: .snapshotCheckFailed)
+                logger.warning("QBTC genesis snapshot readiness check failed: \(error.localizedDescription)")
+                return
+            }
+
+            let fetchedUtxos = try await fetchUtxos(btcCoin: btcCoin)
             self.utxos = fetchedUtxos.utxos
             // Reconcile selection against the freshly fetched set so a
             // reload that drops UTXOs doesn't leave stale ids selected.
@@ -281,6 +294,7 @@ final class QBTCClaimViewModel: ObservableObject {
     func startClaim() {
         let password = fastVaultPassword
         isPasswordSheetPresented = false
+        guard canConfirm else { return }
         guard !password.isEmpty else {
             lastClaimError = "qbtcClaimEmptyPassword".localized
             return
@@ -305,6 +319,7 @@ final class QBTCClaimViewModel: ObservableObject {
     /// context. On failure, surfaces the error in the selection
     /// banner so the user can retry.
     private func prepareSecureVaultPair() async {
+        guard canConfirm else { return }
         guard let coins = resolvedCoins else { return }
         let selected = utxos.filter { selectedIds.contains($0.id) }
         guard !selected.isEmpty else { return }

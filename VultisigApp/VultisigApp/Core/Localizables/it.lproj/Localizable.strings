@@ -1268,6 +1268,9 @@
 "qbtcClaimMissingCoinTitle" = "Chain mancante";
 "qbtcClaimNoUtxosDetail" = "Il tuo indirizzo Bitcoin non ha UTXO non spesi da riscuotere.";
 "qbtcClaimNoUtxosTitle" = "Nulla da riscuotere";
+"qbtcClaimSnapshotCheckFailedDetail" = "Impossibile verificare se lo snapshot QBTC è pronto. Riprova.";
+"qbtcClaimSnapshotLoadingDetail" = "QBTC sta ancora caricando i dati iniziali degli UTXO Bitcoin. Riprova più tardi.";
+"qbtcClaimSnapshotLoadingTitle" = "In attesa dello snapshot QBTC";
 "qbtcClaimTabTitle" = "Riscuoti";
 "qbtcClaimTitle" = "QBTC Claim";
 "qbtcClaimUnavailableDetail" = "La riscossione è attualmente disabilitata dalla chain. Riprova più tardi.";

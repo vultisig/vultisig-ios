@@ -1268,6 +1268,9 @@
 "qbtcClaimMissingCoinTitle" = "Nedostaje lanac";
 "qbtcClaimNoUtxosDetail" = "Vaša Bitcoin adresa nema neutrošenih UTXO-a za preuzimanje.";
 "qbtcClaimNoUtxosTitle" = "Ništa za zahtijevanje";
+"qbtcClaimSnapshotCheckFailedDetail" = "Nije moguće provjeriti je li QBTC snimka stanja spremna. Pokušajte ponovno.";
+"qbtcClaimSnapshotLoadingDetail" = "QBTC još učitava početne podatke o Bitcoin UTXO-ima. Pokušajte ponovno kasnije.";
+"qbtcClaimSnapshotLoadingTitle" = "Čeka se QBTC snimka stanja";
 "qbtcClaimTabTitle" = "Preuzimanje";
 "qbtcClaimTitle" = "QBTC Claim";
 "qbtcClaimUnavailableDetail" = "Preuzimanje je trenutačno onemogućeno na lancu. Pokušajte ponovno kasnije.";

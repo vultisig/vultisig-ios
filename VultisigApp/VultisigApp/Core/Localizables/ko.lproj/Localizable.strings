@@ -1268,6 +1268,9 @@
 "qbtcClaimMissingCoinTitle" = "체인 없음";
 "qbtcClaimNoUtxosDetail" = "Bitcoin 주소에 청구할 수 있는 미사용 UTXO가 없습니다.";
 "qbtcClaimNoUtxosTitle" = "청구할 항목 없음";
+"qbtcClaimSnapshotCheckFailedDetail" = "QBTC 스냅샷이 준비되었는지 확인하지 못했습니다. 다시 시도해 주세요.";
+"qbtcClaimSnapshotLoadingDetail" = "QBTC가 아직 초기 Bitcoin UTXO 데이터를 불러오는 중입니다. 나중에 다시 시도해 주세요.";
+"qbtcClaimSnapshotLoadingTitle" = "QBTC 스냅샷 대기 중";
 "qbtcClaimTabTitle" = "청구";
 "qbtcClaimTitle" = "QBTC 청구";
 "qbtcClaimUnavailableDetail" = "현재 체인에서 청구가 비활성화되어 있습니다. 나중에 다시 시도하세요.";

@@ -1268,6 +1268,9 @@
 "qbtcClaimMissingCoinTitle" = "Chain fehlt";
 "qbtcClaimNoUtxosDetail" = "Ihre Bitcoin-Adresse enthält keine unverbrauchten UTXOs, die beansprucht werden können.";
 "qbtcClaimNoUtxosTitle" = "Nichts zu beanspruchen";
+"qbtcClaimSnapshotCheckFailedDetail" = "Der Status des QBTC-Snapshots konnte nicht geprüft werden. Bitte versuchen Sie es erneut.";
+"qbtcClaimSnapshotLoadingDetail" = "QBTC lädt noch die anfänglichen Bitcoin-UTXO-Daten. Bitte versuchen Sie es später erneut.";
+"qbtcClaimSnapshotLoadingTitle" = "Warten auf den QBTC-Snapshot";
 "qbtcClaimTabTitle" = "Beanspruchen";
 "qbtcClaimTitle" = "QBTC Claim";
 "qbtcClaimUnavailableDetail" = "Das Beanspruchen ist von der Chain derzeit deaktiviert. Bitte versuchen Sie es später erneut.";

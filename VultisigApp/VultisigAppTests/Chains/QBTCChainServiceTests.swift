@@ -162,6 +162,51 @@ final class QBTCChainServiceTests: XCTestCase {
             XCTFail("expected QBTCChainServiceError.invalidParamValue, got \(error)")
         }
     }
+
+    // MARK: - Genesis snapshot readiness
+
+    func testSnapshotIsReadyWithoutChunkHashes() async throws {
+        let mock = StubSnapshotHTTPClient(responses: [
+            Data("genesis_chunks_loaded".utf8): #"{"code":0}"#,
+            Data("genesis_chunk_hashes".utf8) + Data(repeating: 0, count: 8): #"{"code":0,"value":""}"#
+        ])
+        let ready = try await QBTCChainService(httpClient: mock).isGenesisSnapshotLoaded()
+        XCTAssertTrue(ready)
+    }
+
+    func testSnapshotLooksUpNextChunkUsingRawBigEndianCount() async throws {
+        let count = Data([0, 0, 0, 0, 0, 0, 0, 248])
+        let countResponse = #"{"code":0,"value":"\#(count.base64EncodedString())"}"#
+        let key = Data("genesis_chunk_hashes".utf8) + count
+        let pendingHash = Data(repeating: 1, count: 32).base64EncodedString()
+        let responses = [Data("genesis_chunks_loaded".utf8): countResponse]
+
+        let loading = StubSnapshotHTTPClient(responses: responses.merging([
+            key: #"{"code":0,"value":"\#(pendingHash)"}"#
+        ]) { first, _ in first })
+        let loaded = StubSnapshotHTTPClient(responses: responses.merging([
+            key: #"{"code":0}"#
+        ]) { first, _ in first })
+
+        let loadingReady = try await QBTCChainService(httpClient: loading).isGenesisSnapshotLoaded()
+        let loadedReady = try await QBTCChainService(httpClient: loaded).isGenesisSnapshotLoaded()
+        XCTAssertFalse(loadingReady)
+        XCTAssertTrue(loadedReady)
+    }
+
+    func testSnapshotRejectsAbciErrorAndMalformedCount() async {
+        for body in [#"{"code":2}"#, #"{"code":0,"value":"AQ=="}"#] {
+            let mock = StubSnapshotHTTPClient(responses: [Data("genesis_chunks_loaded".utf8): body])
+            do {
+                _ = try await QBTCChainService(httpClient: mock).isGenesisSnapshotLoaded()
+                XCTFail("Expected invalid snapshot state to throw")
+            } catch QBTCChainServiceError.invalidSnapshotState {
+                // Expected.
+            } catch {
+                XCTFail("Unexpected error: \(error)")
+            }
+        }
+    }
 }
 
 // MARK: - Test doubles
@@ -200,4 +245,24 @@ private final class StubParamHTTPClient: HTTPClientProtocol, @unchecked Sendable
     }
 
     enum StubError: Error { case unexpectedRoute(String) }
+}
+
+private struct StubSnapshotHTTPClient: HTTPClientProtocol {
+    let responses: [Data: String]
+
+    // swiftlint:disable:next async_without_await
+    func request(_ target: TargetType) async throws -> HTTPResponse<Data> {
+        let url = HTTPClient.url(for: target)
+        guard url.path.hasSuffix("/cosmos/base/tendermint/v1beta1/abci_query"),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.queryItems?.first(where: { $0.name == "path" })?.value == "/store/qbtc/key",
+              components.percentEncodedQuery?.contains("+") == false,
+              let encoded = components.queryItems?.first(where: { $0.name == "data" })?.value,
+              let key = Data(base64Encoded: encoded),
+              let body = responses[key],
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) else {
+            throw NoopHTTPClient.NoopError.unexpected
+        }
+        return HTTPResponse(data: Data(body.utf8), response: response)
+    }
 }

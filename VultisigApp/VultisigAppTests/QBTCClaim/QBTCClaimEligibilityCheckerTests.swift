@@ -260,6 +260,33 @@ final class QBTCClaimEligibilityCheckerTests: XCTestCase {
         XCTAssertEqual(chain.filterCallCount, 0)
     }
 
+    func testIneligibleWhileGenesisSnapshotIsLoading() async {
+        let blockchair = MockBlockchairService()
+        let chain = MockQBTCChainService()
+        chain.snapshotHandler = { false }
+        blockchair.fetchHandler = { _, _ in [Self.utxoA] }
+        let checker = makeChecker(blockchair: blockchair, chain: chain)
+
+        await checker.check(btcCoin: makeBtcCoin(), vaultPubKeyECDSA: Self.testVaultPubKey)
+
+        XCTAssertEqual(checker.state, .ineligible)
+        XCTAssertEqual(blockchair.fetchCallCount, 0)
+        XCTAssertEqual(chain.filterCallCount, 0)
+    }
+
+    func testIneligibleWhenSnapshotReadinessQueryFails() async {
+        let blockchair = MockBlockchairService()
+        let chain = MockQBTCChainService()
+        chain.snapshotHandler = { throw FixtureError.boom }
+        let checker = makeChecker(blockchair: blockchair, chain: chain)
+
+        await checker.check(btcCoin: makeBtcCoin(), vaultPubKeyECDSA: Self.testVaultPubKey)
+
+        XCTAssertEqual(checker.state, .ineligible)
+        XCTAssertEqual(blockchair.fetchCallCount, 0)
+        XCTAssertEqual(chain.filterCallCount, 0)
+    }
+
     // MARK: - 7. Ineligible — kill-switch query throws (fail-closed)
 
     func testIneligibleWhenKillSwitchThrows() async {
@@ -550,6 +577,7 @@ private final class MockBlockchairService: BlockchairServiceClaimable, @unchecke
 private final class MockQBTCChainService: QBTCChainServiceClaimable, @unchecked Sendable {
     var filterHandler: @Sendable ([ClaimableUtxo]) async -> [ClaimableUtxo] = { $0 }
     var killSwitchHandler: @Sendable () async throws -> Bool = { false }
+    var snapshotHandler: @Sendable () async throws -> Bool = { true }
     /// Default low threshold so the fixtures (≈3M+ confirmations against the
     /// mock tip) pass the gate. Override to exercise under-confirmed paths.
     var minConfirmationsHandler: @Sendable () async throws -> UInt32 = { 6 }
@@ -581,6 +609,10 @@ private final class MockQBTCChainService: QBTCChainServiceClaimable, @unchecked 
     func isClaimWithProofDisabled() async throws -> Bool {
         lock.withLock { _killSwitchCallCount += 1 }
         return try await killSwitchHandler()
+    }
+
+    func isGenesisSnapshotLoaded() async throws -> Bool {
+        try await snapshotHandler()
     }
 
     func minUtxoConfirmationBlocks() async throws -> UInt32 {

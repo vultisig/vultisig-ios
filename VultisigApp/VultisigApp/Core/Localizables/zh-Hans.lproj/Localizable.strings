@@ -1268,6 +1268,9 @@
 "qbtcClaimMissingCoinTitle" = "链缺失";
 "qbtcClaimNoUtxosDetail" = "您的 Bitcoin 地址没有可认领的未花费 UTXO。";
 "qbtcClaimNoUtxosTitle" = "无可认领项";
+"qbtcClaimSnapshotCheckFailedDetail" = "无法检查 QBTC 快照是否就绪。请重试。";
+"qbtcClaimSnapshotLoadingDetail" = "QBTC 仍在加载初始 Bitcoin UTXO 数据。请稍后重试。";
+"qbtcClaimSnapshotLoadingTitle" = "等待 QBTC 快照";
 "qbtcClaimTabTitle" = "领取";
 "qbtcClaimTitle" = "QBTC Claim";
 "qbtcClaimUnavailableDetail" = "认领目前在链上被禁用。请稍后再试。";

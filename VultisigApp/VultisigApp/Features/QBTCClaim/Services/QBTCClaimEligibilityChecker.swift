@@ -38,6 +38,7 @@ protocol BlockchairServiceClaimable: Sendable {
 protocol QBTCChainServiceClaimable: Sendable {
     func filterClaimable(_ utxos: [ClaimableUtxo]) async -> [ClaimableUtxo]
     func isClaimWithProofDisabled() async throws -> Bool
+    func isGenesisSnapshotLoaded() async throws -> Bool
     func minUtxoConfirmationBlocks() async throws -> UInt32
     func filterSufficientlyConfirmed(
         _ utxos: [ClaimableUtxo],
@@ -207,24 +208,21 @@ final class QBTCClaimEligibilityChecker: ObservableObject {
             return .ineligible
         }
 
-        async let killSwitchTask = chainService.isClaimWithProofDisabled()
-        async let utxosTask = blockchairService.fetchQBTCClaimableUtxos(
-            bitcoinCoin: coinMeta,
-            address: address
-        )
-
-        let killSwitchDisabled: Bool
         let fetched: QBTCClaimableUtxosResult
         do {
-            killSwitchDisabled = try await killSwitchTask
-            fetched = try await utxosTask
+            if try await chainService.isClaimWithProofDisabled() {
+                return .ineligible
+            }
+            guard try await chainService.isGenesisSnapshotLoaded() else {
+                return .ineligible
+            }
+            fetched = try await blockchairService.fetchQBTCClaimableUtxos(
+                bitcoinCoin: coinMeta,
+                address: address
+            )
         } catch {
             logger.warning("Eligibility pipeline failed for \(address, privacy: .public): \(error.localizedDescription, privacy: .public) — treating as transient error")
             return .error
-        }
-
-        if killSwitchDisabled {
-            return .ineligible
         }
 
         // Same confirmation gate as the claim screen so the banner / Claim

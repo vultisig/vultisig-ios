@@ -4,6 +4,7 @@
 //
 //  Reads QBTC chain state needed by the claim-flow gates:
 //  - the `ClaimWithProofDisabled` kill-switch on the chain params.
+//  - genesis UTXO snapshot readiness.
 //  - per-UTXO `entitled_amount` to filter the claimable set.
 //
 //  The cosmos auth/account/broadcast paths used to assemble a
@@ -18,11 +19,14 @@ import OSLog
 
 enum QBTCChainServiceError: LocalizedError {
     case invalidParamValue(String)
+    case invalidSnapshotState
 
     var errorDescription: String? {
         switch self {
         case .invalidParamValue(let raw):
             return "Invalid QBTC param value: \(raw)"
+        case .invalidSnapshotState:
+            return "Invalid QBTC genesis snapshot state"
         }
     }
 }
@@ -36,6 +40,11 @@ struct QBTCParamResponse: Codable {
         let key: String
         let value: String
     }
+}
+
+private struct QBTCAbciResponse: Decodable {
+    let code: Int
+    let value: Data?
 }
 
 final class QBTCChainService: Sendable {
@@ -120,6 +129,32 @@ final class QBTCChainService: Sendable {
             responseType: QBTCParamResponse.self
         )
         return try Self.parseDisabledFlag(response.data.param.value)
+    }
+
+    /// Claims are accepted only when every genesis UTXO chunk has been loaded.
+    func isGenesisSnapshotLoaded() async throws -> Bool {
+        // The loaded count is an unsigned 64-bit big-endian collection value. Those bytes
+        // are also the next chunk's key suffix. An absent count means zero.
+        let nextChunk = try await snapshotStoreValue(key: Data("genesis_chunks_loaded".utf8))
+            ?? Data(repeating: 0, count: MemoryLayout<UInt64>.size)
+        guard nextChunk.count == MemoryLayout<UInt64>.size else {
+            throw QBTCChainServiceError.invalidSnapshotState
+        }
+        let nextHashKey = Data("genesis_chunk_hashes".utf8) + nextChunk
+        // No hash for the next chunk means the snapshot is complete or there is no snapshot.
+        return try await snapshotStoreValue(key: nextHashKey) == nil
+    }
+
+    private func snapshotStoreValue(key: Data) async throws -> Data? {
+        let response = try await httpClient.request(
+            QBTCChainAPI.snapshotValue(key: key),
+            responseType: QBTCAbciResponse.self
+        )
+        guard response.data.code == 0 else {
+            throw QBTCChainServiceError.invalidSnapshotState
+        }
+        guard let value = response.data.value, !value.isEmpty else { return nil }
+        return value
     }
 
     /// Fetches the `MinUtxoConfirmationBlocks` chain param: the number of

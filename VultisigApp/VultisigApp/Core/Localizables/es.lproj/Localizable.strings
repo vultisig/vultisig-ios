@@ -1268,6 +1268,9 @@
 "qbtcClaimMissingCoinTitle" = "Falta cadena";
 "qbtcClaimNoUtxosDetail" = "Tu dirección de Bitcoin no tiene UTXOs sin gastar para reclamar.";
 "qbtcClaimNoUtxosTitle" = "Nada que reclamar";
+"qbtcClaimSnapshotCheckFailedDetail" = "No se pudo comprobar si la instantánea de QBTC está lista. Inténtalo de nuevo.";
+"qbtcClaimSnapshotLoadingDetail" = "QBTC todavía está cargando los datos iniciales de UTXOs de Bitcoin. Inténtalo de nuevo más tarde.";
+"qbtcClaimSnapshotLoadingTitle" = "Esperando la instantánea de QBTC";
 "qbtcClaimTabTitle" = "Reclamar";
 "qbtcClaimTitle" = "Reclamar QBTC";
 "qbtcClaimUnavailableDetail" = "Reclamar está actualmente desactivado por la cadena. Inténtalo de nuevo más tarde.";

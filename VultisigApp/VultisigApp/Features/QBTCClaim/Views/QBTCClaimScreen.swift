@@ -74,7 +74,9 @@ struct QBTCClaimScreen: View {
     private var content: some View {
         switch viewModel.state {
         case .blocked(let reason):
-            QBTCClaimBlockedView(reason: reason)
+            QBTCClaimBlockedView(reason: reason) {
+                Task { await viewModel.load() }
+            }
         case .selecting:
             QBTCClaimSelectionView(
                 viewModel: viewModel,

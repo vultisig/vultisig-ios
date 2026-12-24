@@ -11,6 +11,7 @@ import SwiftUI
 
 struct QBTCClaimBlockedView: View {
     let reason: QBTCClaimBlockedReason
+    let onRetry: () -> Void
 
     var body: some View {
         VStack(spacing: 16) {
@@ -25,6 +26,9 @@ struct QBTCClaimBlockedView: View {
                 .font(Theme.fonts.bodySRegular)
                 .foregroundStyle(Theme.colors.textTertiary)
                 .multilineTextAlignment(.center)
+            if reason == .snapshotLoading || reason == .snapshotCheckFailed {
+                PrimaryButton(title: "tryAgain".localized, action: onRetry)
+            }
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -36,13 +40,13 @@ struct QBTCClaimBlockedView: View {
             return "exclamationmark.shield.fill"
         case .unsupportedBtcAddress:
             return "exclamationmark.triangle.fill"
-        case .killSwitchClosed, .utxoFetchFailed:
+        case .killSwitchClosed, .utxoFetchFailed, .snapshotCheckFailed:
             return "lock.fill"
         case .missingCoin:
             return "questionmark.circle.fill"
         case .noUtxos:
             return "tray.fill"
-        case .awaitingConfirmations:
+        case .awaitingConfirmations, .snapshotLoading:
             return "clock.fill"
         }
     }
@@ -53,6 +57,10 @@ struct QBTCClaimBlockedView: View {
             return "qbtcClaimUnsupportedVaultTitle".localized
         case .killSwitchClosed:
             return "qbtcClaimUnavailableTitle".localized
+        case .snapshotLoading:
+            return "qbtcClaimSnapshotLoadingTitle".localized
+        case .snapshotCheckFailed:
+            return "qbtcClaimFailedToLoadTitle".localized
         case .missingCoin:
             return "qbtcClaimMissingCoinTitle".localized
         case .unsupportedBtcAddress:
@@ -72,6 +80,10 @@ struct QBTCClaimBlockedView: View {
             return "qbtcClaimUnsupportedVaultDetail".localized
         case .killSwitchClosed:
             return "qbtcClaimUnavailableDetail".localized
+        case .snapshotLoading:
+            return "qbtcClaimSnapshotLoadingDetail".localized
+        case .snapshotCheckFailed:
+            return "qbtcClaimSnapshotCheckFailedDetail".localized
         case .missingCoin(let chainName):
             return String(format: "qbtcClaimMissingCoinDetail".localized, chainName)
         case .unsupportedBtcAddress(let detail):

@@ -16,6 +16,7 @@ import Foundation
 
 enum QBTCChainAPI {
     case params(name: String)
+    case snapshotValue(key: Data)
     /// Per-UTXO chain-state lookup. Used by the selection screen to drop
     /// already-claimed (`entitled_amount=0`) and not-indexed (404) UTXOs
     /// before the user picks them.
@@ -45,6 +46,23 @@ extension QBTCChainAPI: TargetType {
         guard let url = URL(string: Endpoint.qbtcRestBaseURL) else {
             preconditionFailure("Invalid QBTC REST base URL: \(Endpoint.qbtcRestBaseURL)")
         }
+        if case .snapshotValue(let key) = self {
+            let endpoint = url.appendingPathComponent("cosmos/base/tendermint/v1beta1/abci_query")
+            guard var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
+                preconditionFailure("Invalid QBTC snapshot query URL")
+            }
+            components.queryItems = [
+                URLQueryItem(name: "path", value: "/store/qbtc/key"),
+                URLQueryItem(name: "data", value: key.base64EncodedString())
+            ]
+            // The gateway decodes '+' as space in a query parameter. Preserve base64 bytes.
+            let query = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+            components.percentEncodedQuery = query
+            guard let queryURL = components.url else {
+                preconditionFailure("Invalid QBTC snapshot query URL")
+            }
+            return queryURL
+        }
         return url
     }
 
@@ -52,6 +70,8 @@ extension QBTCChainAPI: TargetType {
         switch self {
         case .params(let name):
             return "/qbtc/v1/params/\(name)"
+        case .snapshotValue:
+            return ""
         case .utxo(let txid, let vout):
             return "/qbtc/v1/utxo/\(txid)/\(vout)"
         case .govProposals:
@@ -91,7 +111,7 @@ extension QBTCChainAPI: TargetType {
         switch self {
         case .utxo, .govVote:
             return .customCodes(Array(200...299) + [404])
-        case .params, .govProposals, .govProposal, .govTally, .govParams:
+        case .params, .snapshotValue, .govProposals, .govProposal, .govTally, .govParams:
             return .successCodes
         }
     }
