@@ -5,6 +5,7 @@
 //  Measure the intrinsic height of a row with a wrapping label.
 //
 
+#if os(iOS)
 import SwiftUI
 import UIKit
 import XCTest
@@ -48,3 +49,4 @@ final class AdvancedSwapSheetLayoutTests: XCTestCase {
         ).height
     }
 }
+#endif

@@ -359,10 +359,10 @@ targets:
   # ========================================================================
   VultisigAppTests:
     type: bundle.unit-test
-    supportedDestinations: [iOS]
+    supportedDestinations: [iOS, macOS]
     deploymentTarget:
       iOS: "17.2"
-      macOS: "14.2"
+      macOS: "15.0"
 
     sources:
       - path: VultisigAppTests
@@ -414,6 +414,7 @@ targets:
         PRODUCT_NAME: $(TARGET_NAME)
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/VultisigApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/VultisigApp"
+        "TEST_HOST[sdk=macosx*]": "$(BUILT_PRODUCTS_DIR)/VultisigApp.app/Contents/MacOS/VultisigApp"
         BUNDLE_LOADER: "$(TEST_HOST)"
         TARGETED_DEVICE_FAMILY: "1,2"
         # We don't support visionOS — hide "Apple Vision (Designed for iPad)"

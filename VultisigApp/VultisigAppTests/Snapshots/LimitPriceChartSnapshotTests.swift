@@ -7,6 +7,7 @@
 //  label and the guide placement are all judgements about pixels.
 //
 
+#if os(iOS)
 import SnapshotTesting
 import SwiftUI
 import XCTest
@@ -89,3 +90,4 @@ final class LimitPriceChartSnapshotTests: XCTestCase {
         assertChart(chart(target: 31.83, market: nil, label: "31.83 ETH"), "no-market")
     }
 }
+#endif

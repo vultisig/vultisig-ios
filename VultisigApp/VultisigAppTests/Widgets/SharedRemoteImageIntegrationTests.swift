@@ -1,3 +1,4 @@
+#if os(iOS)
 import XCTest
 import UIKit
 import VultisigUIResources
@@ -93,3 +94,4 @@ private actor SharedImageTestDownloader: RemoteImageDownloading {
         return RemoteImageDownload(data: data, responseURL: url)
     }
 }
+#endif
