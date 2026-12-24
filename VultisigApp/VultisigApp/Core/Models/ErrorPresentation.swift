@@ -30,6 +30,7 @@ struct ErrorPresentation: Equatable {
         case vaultNotLoaded
         case vaultTypeMismatch
         case vaultNameInUse
+        case postQuantumKeyRequired
     }
 
     init(_ kind: Kind, rawError: String? = nil) {
@@ -64,6 +65,10 @@ struct ErrorPresentation: Equatable {
         case .vaultNameInUse:
             title = "vaultNameAlreadyInUse".localized
             description = "pleaseChooseDifferentVaultName".localized
+            type = .warning
+        case .postQuantumKeyRequired:
+            title = "postQuantumKeyRequiredTitle".localized
+            description = "postQuantumKeyRequired".localized
             type = .warning
         }
     }

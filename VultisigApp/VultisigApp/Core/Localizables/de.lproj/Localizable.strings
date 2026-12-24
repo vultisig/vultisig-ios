@@ -1223,6 +1223,7 @@
 "positions" = "Positionen";
 "positiveAmountError" = "Der Betrag muss eine positive Zahl sein. Versuchen Sie es erneut.";
 "postQuantumKeyRequired" = "Dieser Vault hat keinen ML-DSA-65-Schlüssel. Erzeuge in den erweiterten Vault-Einstellungen einen neuen Post-Quantum-Schlüssel.";
+"postQuantumKeyRequiredTitle" = "Post-Quantum-Schlüssel erforderlich";
 "prepareKeysignMessagesFailed" = "Vorbereiten der Nachrichten für das Keysigning fehlgeschlagen. Fehler: %@";
 "preparingVaultText1" = "Mehrfaktor-Sicherheit, ";
 "preparingVaultText2" = "eliminiert den Single Point of Failure";

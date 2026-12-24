@@ -31,6 +31,7 @@ enum JoinKeysignStatus {
     case KeysignSameDeviceShare
     case KeysignNoCameraAccess
     case VaultTypeDoesntMatch
+    case PostQuantumKeyRequired
     /// Multi-round QBTC claim — driven by `qbtcClaimDriver` rather than
     /// the standard single-keysign flow. Set when the scanned QR has
     /// `isQbtcClaim == true`. See [[v2-secure-vault-design]].
@@ -506,8 +507,7 @@ class JoinKeysignViewModel: ObservableObject {
                 return
             }
             if keysignPayload.coin.chain.signingKeyType == .MLDSA, (vault.publicKeyMLDSA65 ?? "").isEmpty {
-                self.errorMsg = "postQuantumKeyRequired".localized
-                self.status = .FailedToStart
+                self.status = .PostQuantumKeyRequired
                 return
             }
             // only compare libType when it is not empty
