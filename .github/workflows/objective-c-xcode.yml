@@ -71,6 +71,7 @@ jobs:
             -scheme "$SCHEME" \
             -project "$PROJECT" \
             -destination 'platform=macOS' \
+            -parallel-testing-enabled YES \
             -derivedDataPath DerivedData \
             -skipMacroValidation \
             -skipPackagePluginValidation \
