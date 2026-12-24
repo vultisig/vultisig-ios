@@ -72,6 +72,7 @@ jobs:
             -project "$PROJECT" \
             -destination 'platform=macOS' \
             -parallel-testing-enabled YES \
+            -resultBundlePath TestResults.xcresult \
             -derivedDataPath DerivedData \
             -skipMacroValidation \
             -skipPackagePluginValidation \
@@ -83,6 +84,11 @@ jobs:
             COMPILATION_CACHE_ENABLE_CACHING=YES \
             COMPILATION_CACHE_LIMIT_SIZE=3G \
             | xcpretty -c && exit ${PIPESTATUS[0]}
+
+      # xcpretty prints nothing for parallel test runs, so report from the result bundle.
+      - name: Test summary (macOS)
+        if: always()
+        run: xcrun xcresulttool get test-results summary --path VultisigApp/TestResults.xcresult
 
       # Saved from main only: PR runs can read main's cache, and skipping the
       # upload keeps them fast and keeps the repo under its cache quota.
