@@ -86,7 +86,6 @@ jobs:
       # Saved from main only: PR runs can read main's cache, and skipping the
       # upload keeps them fast and keeps the repo under its cache quota.
       - name: Save compile cache
-        if: github.ref == 'refs/heads/main'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
@@ -159,7 +158,6 @@ jobs:
       # Saved from main only: PR runs can read main's cache, and skipping the
       # upload keeps them fast and keeps the repo under its cache quota.
       - name: Save compile cache
-        if: github.ref == 'refs/heads/main'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
