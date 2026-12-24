@@ -398,7 +398,7 @@
 "devicesOnSameNetwork" = "将所有设备连接到同一\n网络并打开 Vultisig 应用";
 "devicesOnSameWifi" = "保持设备在同一网络上并打开 Vultisig";
 "dilithiumKeygen" = "后量子密钥";
-"dilithiumKeygenSubtitle" = "生成 MLDSA-44 密钥以实现抗量子能力";
+"dilithiumKeygenSubtitle" = "生成 MLDSA-65 密钥以实现抗量子能力";
 "directSign" = "直接签名";
 "disabled" = "已禁用";
 "discord" = "Discord";
@@ -1222,6 +1222,7 @@
 "position" = "仓位";
 "positions" = "仓位";
 "positiveAmountError" = "金额必须是正数。请重试";
+"postQuantumKeyRequired" = "此保险库没有 ML-DSA-65 密钥。请在保险库的高级设置中生成新的后量子密钥。";
 "prepareKeysignMessagesFailed" = "为 keysigning 准备消息失败。错误：%@";
 "preparingVaultText1" = "多因素安全，";
 "preparingVaultText2" = "消除单点故障";

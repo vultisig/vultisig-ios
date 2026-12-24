@@ -398,7 +398,7 @@
 "devicesOnSameNetwork" = "Connect all devices to the same\nNetwork with Vultisig App open.";
 "devicesOnSameWifi" = "Keep devices on the same network with Vultisig open.";
 "dilithiumKeygen" = "Post-Quantum Key";
-"dilithiumKeygenSubtitle" = "Generate MLDSA-44 key for quantum resistance";
+"dilithiumKeygenSubtitle" = "Generate MLDSA-65 key for quantum resistance";
 "directSign" = "Direct Sign";
 "disabled" = "Disabled";
 "discord" = "Discord";
@@ -1222,6 +1222,7 @@
 "position" = "Position";
 "positions" = "Positions";
 "positiveAmountError" = "Amount must be a positive number. Try again.";
+"postQuantumKeyRequired" = "This vault has no ML-DSA-65 key. Generate a new post-quantum key in the vault's advanced settings.";
 "prepareKeysignMessagesFailed" = "Failed to prepare messages for keysigning. Error: %@";
 "preparingVaultText1" = "Multi-factor security, ";
 "preparingVaultText2" = "removing the single-point of failure";
