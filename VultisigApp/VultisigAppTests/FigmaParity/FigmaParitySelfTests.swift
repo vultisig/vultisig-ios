@@ -35,6 +35,7 @@
 // only builds for iOS anyway (project.yml `supportedDestinations: [iOS]`; the
 // macOS CI job builds the app scheme without test targets), so the guard is
 // belt-and-braces rather than an active platform split.
+#if os(iOS)
 #if canImport(UIKit)
 import SwiftUI
 import UIKit
@@ -224,4 +225,5 @@ final class FigmaParitySelfTests: XCTestCase {
         }
     }
 }
+#endif
 #endif

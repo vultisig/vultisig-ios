@@ -1,3 +1,4 @@
+#if os(iOS)
 import XCTest
 import SwiftUI
 import UIKit
@@ -122,3 +123,4 @@ private actor ControlledViewImageDownloader: RemoteImageDownloading {
         pending.removeValue(forKey: url)?.resume(returning: RemoteImageDownload(data: data, responseURL: url))
     }
 }
+#endif
