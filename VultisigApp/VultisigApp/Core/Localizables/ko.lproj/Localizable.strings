@@ -1222,7 +1222,7 @@
 "position" = "포지션";
 "positions" = "포지션";
 "positiveAmountError" = "금액은 양수여야 합니다. 다시 시도하세요.";
-"postQuantumKeyRequired" = "이 기기의 볼트 셰어에는 ML-DSA-65 키가 없습니다. 키를 추가한 후에 만든 이 셰어의 백업이 있다면, 이 볼트를 삭제하고 해당 백업을 가져오세요. 새 키를 생성하면 볼트의 QBTC 주소가 바뀝니다.";
+"postQuantumKeyRequired" = "이 기기의 볼트 셰어에는 ML-DSA-65 키가 없습니다. 키를 추가한 후에 만든 이 셰어의 백업이 있다면, 이 볼트를 삭제하고 해당 백업을 가져오세요. 삭제하기 전에 백업 파일과 비밀번호가 있는지 확인하세요. 새 키를 생성하면 볼트의 QBTC 주소가 바뀝니다.";
 "postQuantumKeyRequiredTitle" = "양자 저항 키가 필요합니다";
 "prepareKeysignMessagesFailed" = "Keysigning을 위한 메시지 준비에 실패했습니다. 오류: %@";
 "preparingVaultText1" = "다중 요소 보안, ";
