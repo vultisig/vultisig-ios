@@ -496,28 +496,9 @@ class JoinKeysignViewModel: ObservableObject {
         if status == .FailedToStart {
             return
         }
-        if let keysignPayload {
-            if vault.pubKeyECDSA != keysignPayload.vaultPubKeyECDSA {
-                self.status = .VaultMismatch
-                return
-            }
-
-            if vault.localPartyID == keysignPayload.vaultLocalPartyID {
-                self.status = .KeysignSameDeviceShare
-                return
-            }
-            if keysignPayload.coin.chain.signingKeyType == .MLDSA, (vault.publicKeyMLDSA65 ?? "").isEmpty {
-                self.status = .PostQuantumKeyRequired
-                return
-            }
-            // only compare libType when it is not empty
-            if !keysignPayload.libType.isEmpty {
-                let libType = vault.libType ?? .GG20
-                if libType != keysignPayload.libType.toLibType() {
-                    self.status = .VaultTypeDoesntMatch
-                    return
-                }
-            }
+        if let rejection = payloadRejection() {
+            self.status = rejection
+            return
         }
         if useVultisigRelay {
             self.serverAddress = Endpoint.vultisigRelay
@@ -525,6 +506,36 @@ class JoinKeysignViewModel: ObservableObject {
         } else {
             self.status = .DiscoverService
         }
+    }
+
+    /// The local-network path fetches the payload only after discovery, so it
+    /// has to run the same payload checks as `manageQrCodeStates` before joining.
+    func joinAfterDiscovery() {
+        if status == .FailedToStart {
+            return
+        }
+        status = payloadRejection() ?? .JoinKeysign
+    }
+
+    /// The state that blocks this device from co-signing the payload, if any.
+    private func payloadRejection() -> JoinKeysignStatus? {
+        guard let keysignPayload else {
+            return nil
+        }
+        if vault.pubKeyECDSA != keysignPayload.vaultPubKeyECDSA {
+            return .VaultMismatch
+        }
+        if vault.localPartyID == keysignPayload.vaultLocalPartyID {
+            return .KeysignSameDeviceShare
+        }
+        if keysignPayload.coin.chain.signingKeyType == .MLDSA, (vault.publicKeyMLDSA65 ?? "").isEmpty {
+            return .PostQuantumKeyRequired
+        }
+        // only compare libType when it is not empty
+        if !keysignPayload.libType.isEmpty, (vault.libType ?? .GG20) != keysignPayload.libType.toLibType() {
+            return .VaultTypeDoesntMatch
+        }
+        return nil
     }
 
     func ensureKeysignPayload() async {

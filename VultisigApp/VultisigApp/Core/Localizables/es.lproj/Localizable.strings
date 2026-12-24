@@ -1222,7 +1222,7 @@
 "position" = "Posición";
 "positions" = "Posiciones";
 "positiveAmountError" = "La cantidad debe ser un número positivo. Intenta de nuevo.";
-"postQuantumKeyRequired" = "Este vault no tiene una clave ML-DSA-65. Genera una nueva clave post-cuántica en los ajustes avanzados del vault.";
+"postQuantumKeyRequired" = "La parte del vault en este dispositivo no tiene una clave ML-DSA-65. Si tienes una copia de seguridad de esta parte creada después de añadir la clave, elimina este vault e importa esa copia. Generar una clave nueva cambia la dirección QBTC del vault.";
 "postQuantumKeyRequiredTitle" = "Se requiere una clave post-cuántica";
 "prepareKeysignMessagesFailed" = "No se pudieron preparar los mensajes para el keysigning. Error: %@";
 "preparingVaultText1" = "Seguridad multifactor, ";
