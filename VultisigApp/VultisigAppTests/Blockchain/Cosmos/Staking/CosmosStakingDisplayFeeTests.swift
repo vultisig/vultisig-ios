@@ -273,6 +273,22 @@ final class CosmosStakingDisplayFeeTests: XCTestCase {
         XCTAssertEqual(try CosmosStakingConfig.scaledGasLimit(for: .qbtc, msgCount: 1, opType: .redelegate), 1_000_000)
         XCTAssertEqual(try CosmosStakingConfig.scaledFeeAmount(for: .qbtc, msgCount: 1, opType: .redelegate), 800)
     }
+
+    /// The send-fee fetch can price a QBTC staking payload at the native-send
+    /// fee. The chain specific co-signers display has to carry the staking fee.
+    func testQBTCStakingChainSpecificUsesTheSignedStakingFee() throws {
+        let payload = CosmosStakingPayload.delegate(validator: Self.validValidator, denom: FX.denom, amount: FX.amount)
+        let priced = try CosmosStakingConfig.chainSpecificApplyingQBTCStakingFee(
+            Self.makeChainSpecific(),
+            payload: payload
+        )
+        guard case .Cosmos(_, _, let gas, _, _, let gasLimit) = priced else {
+            return XCTFail("QBTC staking chain specific must stay Cosmos")
+        }
+        XCTAssertEqual(gas, 800)
+        XCTAssertEqual(gasLimit, 1_000_000)
+        XCTAssertNotEqual(gas, 7_500)
+    }
 }
 
 // MARK: - Proto wire-format parser (test-only)
