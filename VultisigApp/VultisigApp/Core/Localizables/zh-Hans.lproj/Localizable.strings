@@ -1222,7 +1222,8 @@
 "position" = "仓位";
 "positions" = "仓位";
 "positiveAmountError" = "金额必须是正数。请重试";
-"postQuantumKeyRequired" = "此保险库没有 ML-DSA-65 密钥。请在保险库的高级设置中生成新的后量子密钥。";
+"postQuantumKeyRequired" = "此设备上的保险库分片没有 ML-DSA-65 密钥。如果您有在添加该密钥之后创建的此分片备份，请移除此保险库并导入该备份。移除前，请确认您有该备份文件及其密码。生成新密钥会更改保险库的 QBTC 地址。";
+"postQuantumKeyRequiredTitle" = "需要后量子密钥";
 "prepareKeysignMessagesFailed" = "为 keysigning 准备消息失败。错误：%@";
 "preparingVaultText1" = "多因素安全，";
 "preparingVaultText2" = "消除单点故障";

@@ -38,6 +38,12 @@ final class ErrorPresentationTests: XCTestCase {
         XCTAssertNotEqual(presentation.title, "errorVaultNotLoadedTitle".localized)
     }
 
+    func testPostQuantumKeyRequiredShowsTheFixDirectly() {
+        let presentation = ErrorPresentation(.postQuantumKeyRequired)
+        XCTAssertEqual(presentation.description, "postQuantumKeyRequired".localized)
+        XCTAssertNil(presentation.rawError)
+    }
+
     func testSameVaultShareIsWarning() {
         let presentation = ErrorPresentation(.sameVaultShare)
         XCTAssertEqual(presentation.title, "sameDeviceShareError".localized)
