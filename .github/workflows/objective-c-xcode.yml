@@ -22,7 +22,7 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # macOS: build + static analysis (native arm64 on the Apple-Silicon runner).
+  # macOS: build + static analysis + unit tests (native arm64, no simulator).
   # ---------------------------------------------------------------------------
   build-macos:
     name: Build & analyze (macOS)
@@ -58,16 +58,16 @@ jobs:
           key: xcode27-macos-${{ github.sha }}
           restore-keys: xcode27-macos-
 
-      - name: Build & analyze for macOS
+      - name: Build, analyze & test for macOS
         working-directory: VultisigApp
         run: |
           xcodebuild -version
           swift --version
 
-          echo "Building & analyzing for macOS - scheme: $SCHEME"
+          echo "Building, analyzing & testing for macOS - scheme: $SCHEME"
           # Note: no `clean` — DerivedData is cached/restored for incremental reuse.
           # Native arm64 (ONLY_ACTIVE_ARCH) on the Apple-Silicon runner.
-          xcodebuild build analyze \
+          xcodebuild build analyze test \
             -scheme "$SCHEME" \
             -project "$PROJECT" \
             -destination 'platform=macOS' \
@@ -95,8 +95,8 @@ jobs:
           key: xcode27-macos-${{ github.sha }}
 
   # ---------------------------------------------------------------------------
-  # iOS: build + static analysis + unit tests (iOS Simulator). Runs in parallel
-  # with the macOS job.
+  # iOS: compile + static analysis. Tests run here only in the merge queue
+  # (the few iOS-only ones included); PRs run them in the macOS job. Parallel.
   # ---------------------------------------------------------------------------
   build-and-test-ios:
     name: Build, analyze & test (iOS)
@@ -123,14 +123,6 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)"
 
-      # First boot of a simulator on a hosted runner takes minutes. Start it now so
-      # it happens while the app compiles instead of after.
-      - name: Boot simulator
-        run: |
-          udid=$(xcrun simctl list devices available -j | jq -er '[.devices["com.apple.CoreSimulator.SimRuntime.iOS-27-0"][] | select(.name == "iPhone 18 Pro Max")][0].udid')
-          xcrun simctl boot "$udid"
-          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
-
       # Content-addressed compile cache. A restored DerivedData doesn't work here:
       # a fresh checkout has new mtimes, so Xcode rebuilds everything anyway.
       - name: Restore compile cache
@@ -143,13 +135,16 @@ jobs:
           restore-keys: xcode27-ios-
 
       - name: Build, analyze & test for iOS
+        env:
+          # build-for-testing compiles the tests without booting a simulator.
+          TEST_ACTION: ${{ github.event_name == 'merge_group' && 'test' || 'build-for-testing' }}
         working-directory: VultisigApp
         run: |
-          echo "Building, analyzing & testing for iOS - scheme: $SCHEME"
-          xcodebuild build analyze test \
+          echo "Running build analyze $TEST_ACTION for iOS - scheme: $SCHEME"
+          xcodebuild build analyze "$TEST_ACTION" \
             -scheme "$SCHEME" \
             -project "$PROJECT" \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max,OS=27.0' \
             -derivedDataPath DerivedData \
             -skipMacroValidation \
             -skipPackagePluginValidation \

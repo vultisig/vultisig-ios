@@ -1,3 +1,4 @@
+#if os(iOS)
 import XCTest
 import UIKit
 import SwiftUI
@@ -26,3 +27,4 @@ final class SharedImageResourceTests: XCTestCase {
                        ImageResource(name: "arrow-to-corner-top-right", bundle: VultisigResources.bundle))
     }
 }
+#endif

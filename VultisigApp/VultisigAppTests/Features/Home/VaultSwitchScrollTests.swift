@@ -1,3 +1,4 @@
+#if os(iOS)
 import Combine
 import SwiftData
 import SwiftUI
@@ -327,3 +328,4 @@ private struct DefiSearchContent: View {
         )
     }
 }
+#endif
