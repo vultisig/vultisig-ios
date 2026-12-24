@@ -581,6 +581,9 @@ class KeysignViewModel: ObservableObject {
                 }
             case .MLDSA:
                 status = .KeysignMLDSA
+                guard let publicKeyMLDSA65 = vault.publicKeyMLDSA65, !publicKeyMLDSA65.isEmpty else {
+                    throw HelperError.runtimeError("postQuantumKeyRequired".localized)
+                }
                 let dilithiumKeysign = DilithiumKeysign(
                     keysignCommittee: self.keysignCommittee,
                     mediatorURL: self.mediatorURL,
@@ -590,7 +593,7 @@ class KeysignViewModel: ObservableObject {
                     encryptionKeyHex: self.encryptionKeyHex,
                     chainPath: chainPath,
                     isInitiateDevice: self.isInitiateDevice,
-                    publicKey: vault.publicKeyMLDSA44 ?? ""
+                    publicKey: publicKeyMLDSA65
                 )
                 try await dilithiumKeysign.DilithiumKeysignWithRetry()
                 self.dilithiumSignatures = dilithiumKeysign.getSignatures()
@@ -675,7 +678,7 @@ class KeysignViewModel: ObservableObject {
         case .EdDSA:
             pubkey = vault.pubKeyEdDSA
         case .MLDSA:
-            pubkey = vault.publicKeyMLDSA44 ?? ""
+            pubkey = vault.publicKeyMLDSA65 ?? ""
         }
         let isEncryptGCM = await FeatureFlagService().isFeatureEnabled(feature: .EncryptGCM)
         self.tssMessenger = TssMessengerImpl(mediatorUrl: self.mediatorURL,

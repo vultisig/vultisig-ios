@@ -104,6 +104,10 @@ struct JoinKeysignView: View {
                 NoCameraPermissionView()
             case .VaultTypeDoesntMatch:
                 wrongVaultTypeErrorView
+            case .PostQuantumKeyRequired:
+                errorView(.postQuantumKeyRequired) {
+                    appViewModelLegacy.restart()
+                }
             case .QBTCClaim:
                 if let driver = viewModel.qbtcClaimDriver {
                     QBTCClaimJoinView(driver: driver)

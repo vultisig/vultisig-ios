@@ -398,7 +398,7 @@
 "devicesOnSameNetwork" = "Collega tutti i dispositivi alla stessa\nrete con l'app Vultisig aperta.";
 "devicesOnSameWifi" = "Mantieni i dispositivi sulla stessa rete con Vultisig aperto";
 "dilithiumKeygen" = "Chiave post-quantistica";
-"dilithiumKeygenSubtitle" = "Genera la chiave MLDSA-44 per la resistenza ai computer quantistici";
+"dilithiumKeygenSubtitle" = "Genera la chiave MLDSA-65 per la resistenza ai computer quantistici";
 "directSign" = "Firma Diretta";
 "disabled" = "Disabilitato";
 "discord" = "Discord";
@@ -1222,6 +1222,8 @@
 "position" = "Posizione";
 "positions" = "Posizioni";
 "positiveAmountError" = "L'importo deve essere un numero positivo. Riprova.";
+"postQuantumKeyRequired" = "La quota del vault su questo dispositivo non ha una chiave ML-DSA-65. Se hai un backup di questa quota creato dopo l'aggiunta della chiave, rimuovi questo vault e importa quel backup. Prima di rimuoverlo, assicurati di avere il file di backup e la relativa password. Generare una nuova chiave cambia l'indirizzo QBTC del vault.";
+"postQuantumKeyRequiredTitle" = "Chiave post-quantistica richiesta";
 "prepareKeysignMessagesFailed" = "Impossibile preparare i messaggi per il keysigning. Errore: %@";
 "preparingVaultText1" = "Sicurezza multifattoriale, ";
 "preparingVaultText2" = "eliminando il punto singolo di errore";

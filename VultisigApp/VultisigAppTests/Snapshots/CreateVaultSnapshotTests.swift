@@ -3,6 +3,7 @@
 //  VultisigAppTests
 //
 
+#if os(iOS)
 import SnapshotTesting
 import SwiftUI
 import XCTest
@@ -90,3 +91,4 @@ final class CreateVaultSnapshotTests: XCTestCase {
         )
     }
 }
+#endif

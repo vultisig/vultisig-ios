@@ -46,6 +46,55 @@ final class JoinKeysignFailedStateGuardTests: XCTestCase {
         XCTAssertEqual(viewModel.status, .JoinKeysign)
     }
 
+    // MARK: - Missing post-quantum key
+
+    func testMissingPostQuantumKeyBlocksBothJoinPaths() {
+        let viewModel = JoinKeysignViewModel()
+        viewModel.useVultisigRelay = true
+        viewModel.vault = Self.makeUnrelatedVault()
+        viewModel.keysignPayload = Self.makeQBTCPayload(vaultPubKeyECDSA: viewModel.vault.pubKeyECDSA)
+
+        viewModel.manageQrCodeStates()
+        XCTAssertEqual(viewModel.status, .PostQuantumKeyRequired)
+
+        // The local-network path, where the payload arrives after discovery.
+        viewModel.status = .DiscoverService
+        viewModel.joinAfterDiscovery()
+        XCTAssertEqual(viewModel.status, .PostQuantumKeyRequired)
+
+        viewModel.vault.publicKeyMLDSA65 = "mldsa-key"
+        viewModel.joinAfterDiscovery()
+        XCTAssertEqual(viewModel.status, .JoinKeysign)
+    }
+
+    private static func makeQBTCPayload(vaultPubKeyECDSA: String) -> KeysignPayload {
+        KeysignPayload(
+            coin: Coin(
+                asset: CoinMeta.make(chain: .qbtc, ticker: "QBTC", decimals: 8, isNativeToken: true),
+                address: "qbtc1test",
+                hexPublicKey: ""
+            ),
+            toAddress: "qbtc1recipient",
+            toAmount: BigInt(1),
+            chainSpecific: .Cosmos(accountNumber: 0, sequence: 0, gas: 0, transactionType: 0, ibcDenomTrace: nil, gasLimit: nil),
+            utxos: [],
+            memo: nil,
+            swapPayload: nil,
+            approvePayload: nil,
+            vaultPubKeyECDSA: vaultPubKeyECDSA,
+            vaultLocalPartyID: "payload-owner-party",
+            libType: "",
+            wasmExecuteContractPayload: nil,
+            tronTransferContractPayload: nil,
+            tronTriggerSmartContractPayload: nil,
+            tronTransferAssetContractPayload: nil,
+            qbtcClaimPayload: nil,
+            isQbtcClaim: false,
+            skipBroadcast: false,
+            signData: nil
+        )
+    }
+
     // MARK: - Vault-mismatch Cardano body check
     //
     // `prepareKeysignMessages` used to resolve the signing vault as

@@ -1,3 +1,4 @@
+#if os(iOS)
 import SwiftUI
 import UIKit
 import XCTest
@@ -236,3 +237,4 @@ private struct PresentationHost: View {
             .onAppear { presented = true }
     }
 }
+#endif

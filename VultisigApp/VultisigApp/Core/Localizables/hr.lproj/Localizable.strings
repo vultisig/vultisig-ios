@@ -398,7 +398,7 @@
 "devicesOnSameNetwork" = "Povežite sve uređaje na istu\nmrežu s otvorenom aplikacijom Vultisig.";
 "devicesOnSameWifi" = "Držite uređaje na istoj mreži s Vultisigom otvorenim";
 "dilithiumKeygen" = "Postkvantni ključ";
-"dilithiumKeygenSubtitle" = "Generiraj MLDSA-44 ključ za otpornost na kvantna računala";
+"dilithiumKeygenSubtitle" = "Generiraj MLDSA-65 ključ za otpornost na kvantna računala";
 "directSign" = "Izravni Potpis";
 "disabled" = "Onemogućeno";
 "discord" = "Discord";
@@ -1222,6 +1222,8 @@
 "position" = "Pozicija";
 "positions" = "Pozicije";
 "positiveAmountError" = "Iznos mora biti pozitivan broj. Pokušajte ponovno.";
+"postQuantumKeyRequired" = "Udio trezora na ovom uređaju nema ML-DSA-65 ključ. Ako imate sigurnosnu kopiju ovog udjela izrađenu nakon dodavanja ključa, uklonite ovaj trezor i uvezite tu kopiju. Prije uklanjanja provjerite imate li datoteku sigurnosne kopije i njezinu lozinku. Generiranje novog ključa mijenja QBTC adresu trezora.";
+"postQuantumKeyRequiredTitle" = "Potreban je postkvantni ključ";
 "prepareKeysignMessagesFailed" = "Priprema poruka za keysigning nije uspjela. Pogreška: %@";
 "preparingVaultText1" = "Višefaktorska sigurnost, ";
 "preparingVaultText2" = "uklanjanje jedne točke neuspjeha";

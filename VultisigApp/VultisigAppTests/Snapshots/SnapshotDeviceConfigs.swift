@@ -3,6 +3,7 @@
 //  VultisigAppTests
 //
 
+#if os(iOS)
 import SnapshotTesting
 import UIKit
 
@@ -49,3 +50,4 @@ extension UITraitCollection {
         }
     }
 }
+#endif

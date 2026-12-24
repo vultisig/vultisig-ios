@@ -18,6 +18,7 @@
 //  perceptual threshold instead of demanding 1.0.
 //
 
+#if os(iOS)
 #if canImport(UIKit)
 import SwiftUI
 import UIKit
@@ -506,4 +507,5 @@ func assertFigmaParity(
     // Always surface the numbers, pass or fail, so the loop can watch convergence.
     print("▶︎ " + message)
 }
+#endif
 #endif
