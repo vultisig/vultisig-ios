@@ -8,12 +8,14 @@ import OSLog
 
 private let logger = Log.chain.service
 
-/// Resolves the active consensus branch id carried on the
-/// Zcash transaction plan. The branch id changes at every Zcash network
-/// upgrade, so a compiled-in constant goes stale and makes every ZEC send /
-/// SwapKit swap sign with the wrong id and get rejected chain-wide until the
-/// app ships a new release. Resolving it from the node at send time keeps
-/// signing correct across upgrades with no code change.
+/// Zcash node lookups: the active consensus branch id carried on the
+/// transaction plan, and which outpoints are still unspent.
+///
+/// The branch id changes at every Zcash network upgrade, so a compiled-in
+/// constant goes stale and makes every ZEC send / SwapKit swap sign with the
+/// wrong id and get rejected chain-wide until the app ships a new release.
+/// Resolving it from the node at send time keeps signing correct across
+/// upgrades with no code change.
 actor ZcashService {
 
     static let shared = ZcashService()
@@ -61,6 +63,59 @@ actor ZcashService {
             cachedAt = Date()
         }
         return fetched
+    }
+
+    /// Outpoints per `gettxout` batch. The proxy serves 500 and fails at 1000.
+    static let txOutBatchSize = 100
+
+    /// Returns the subset of `outPoints` the node reports as unspent, mempool
+    /// spends included. Throws on any transport or RPC error, or a batch reply
+    /// that does not answer every call exactly once.
+    func unspentOutPoints(
+        _ outPoints: [Blockchair.BlockchairUtxo.OutPoint]
+    ) async throws -> Set<Blockchair.BlockchairUtxo.OutPoint> {
+        var unspent: Set<Blockchair.BlockchairUtxo.OutPoint> = []
+        for start in stride(from: 0, to: outPoints.count, by: Self.txOutBatchSize) {
+            try Task.checkCancellation()
+            let end = min(start + Self.txOutBatchSize, outPoints.count)
+            let batch = Array(outPoints[start..<end])
+            let replies = try await httpClient.request(
+                ZcashAPI.getTxOuts(outPoints: batch),
+                responseType: [ZcashTxOutReply].self
+            ).data
+            unspent.formUnion(try Self.unspent(in: batch, replies: replies))
+        }
+        return unspent
+    }
+
+    static func unspent(
+        in batch: [Blockchair.BlockchairUtxo.OutPoint],
+        replies: [ZcashTxOutReply]
+    ) throws -> Set<Blockchair.BlockchairUtxo.OutPoint> {
+        var isUnspentById: [Int: Bool] = [:]
+        for reply in replies {
+            if let error = reply.error {
+                throw TxOutLookupError.rpcError(code: error.code, message: error.message)
+            }
+            guard let id = reply.id, batch.indices.contains(id), isUnspentById[id] == nil else {
+                throw TxOutLookupError.unmatchedReply(id: reply.id)
+            }
+            isUnspentById[id] = reply.result != nil
+        }
+        var unspent: Set<Blockchair.BlockchairUtxo.OutPoint> = []
+        for (id, outPoint) in batch.enumerated() {
+            guard let isUnspent = isUnspentById[id] else {
+                throw TxOutLookupError.missingReply(id: id)
+            }
+            if isUnspent { unspent.insert(outPoint) }
+        }
+        return unspent
+    }
+
+    enum TxOutLookupError: Error {
+        case rpcError(code: Int, message: String)
+        case unmatchedReply(id: Int?)
+        case missingReply(id: Int)
     }
 
     private func freshCachedBranchId() -> String? {

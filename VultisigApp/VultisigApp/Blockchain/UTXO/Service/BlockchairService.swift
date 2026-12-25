@@ -28,15 +28,18 @@ actor BlockchairService {
 
     private let logger = Log.chain.service
     private let httpClient: HTTPClientProtocol
+    private let zcashService: ZcashService
     private let utxoPageSize: Int
     private let maxUtxoPages: Int
 
     init(
         httpClient: HTTPClientProtocol = HTTPClient(),
+        zcashService: ZcashService = .shared,
         utxoPageSize: Int = BlockchairService.defaultUtxoPageSize,
         maxUtxoPages: Int = BlockchairService.defaultMaxUtxoPages
     ) {
         self.httpClient = httpClient
+        self.zcashService = zcashService
         self.utxoPageSize = utxoPageSize
         self.maxUtxoPages = maxUtxoPages
     }
@@ -50,13 +53,35 @@ actor BlockchairService {
     func fetchBlockchairData(coin: CoinMeta, address: String) async throws -> Blockchair {
         let response = try await fetchBlockchairResponse(coin: coin, address: address)
 
-        guard let d = response.data[address] else {
+        guard let entry = response.data[address] else {
             throw Errors.fetchBlockchairDataFailed
         }
+        let d = coin.chain == .zcash ? try await dropSpentZcashRows(from: entry) : entry
 
         blockchairData.set(blockchairKey(for: coin, address: address), d)
 
         return d
+    }
+
+    /// Blockchair's Zcash address index keeps listing outputs its own
+    /// transaction index marks spent, so every row is checked against our
+    /// node and the address totals are rebuilt from what survives. Rows only
+    /// ever leave; a failed lookup throws rather than fall back to the raw set.
+    private func dropSpentZcashRows(from entry: Blockchair) async throws -> Blockchair {
+        let rows = entry.utxo ?? []
+        // No rows: leave the aggregate to the balance path's balance-without-outputs guard.
+        guard !rows.isEmpty else { return entry }
+        let unspent = try await zcashService.unspentOutPoints(rows.compactMap(\.outPoint))
+        let kept = rows.filter { $0.outPoint.map(unspent.contains) ?? false }
+        if kept.count < rows.count {
+            logger.warning("Dropped \(rows.count - kept.count) of \(rows.count) Zcash UTXOs: spent per node or unidentifiable")
+        }
+        let address = Blockchair.BlockchairAddress(
+            scriptHex: entry.address?.scriptHex,
+            balance: kept.compactMap(\.value).reduce(0, +),
+            unspentOutputCount: kept.count
+        )
+        return Blockchair(address: address, utxo: kept)
     }
 
     /// Fetches the full Blockchair dashboard response (data + request
