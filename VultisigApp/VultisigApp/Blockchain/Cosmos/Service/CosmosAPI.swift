@@ -28,6 +28,7 @@ struct CosmosAPI: TargetType {
         case denomMetadata(denom: String)
         case allDenomsMetadata
         case latestBlock
+        case nodeConfig
         case terraClassicTaxParams
     }
 
@@ -69,6 +70,8 @@ struct CosmosAPI: TargetType {
             return "/cosmos/bank/v1beta1/denoms_metadata"
         case .latestBlock:
             return "/cosmos/base/tendermint/v1beta1/blocks/latest"
+        case .nodeConfig:
+            return "/cosmos/base/node/v1beta1/config"
         case .terraClassicTaxParams:
             // Terra Classic's proportional burn tax lives in the x/tax module,
             // not the legacy treasury module (whose tax_rate is 0). This path
@@ -84,6 +87,11 @@ struct CosmosAPI: TargetType {
         default:
             return .get
         }
+    }
+
+    var timeoutInterval: TimeInterval {
+        if case .nodeConfig = endpoint { return 3 }
+        return 60
     }
 
     var task: HTTPTask {
@@ -118,6 +126,14 @@ struct CosmosAPI: TargetType {
 }
 
 // MARK: - Response types
+
+struct CosmosNodeConfigResponse: Decodable {
+    let minimumGasPrice: String?
+
+    enum CodingKeys: String, CodingKey {
+        case minimumGasPrice = "minimum_gas_price"
+    }
+}
 
 struct CosmosLatestBlockResponse: Decodable {
     let block: Block

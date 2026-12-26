@@ -188,6 +188,26 @@ enum CosmosStakingConfig {
     static func scaledFeeAmountBigInt(for chain: Chain, msgCount: Int, opType: CosmosStakingOpType) throws -> BigInt {
         BigInt(try scaledFeeAmount(for: chain, msgCount: msgCount, opType: opType))
     }
+
+    /// QBTC staking signs the fee from this table. The chain-specific fetch
+    /// prices a native send into `gas`, and co-signers display that value, so
+    /// replace it with the fee the SignDoc actually charges.
+    static func chainSpecificApplyingQBTCStakingFee(
+        _ specific: BlockChainSpecific,
+        payload: CosmosStakingPayload
+    ) throws -> BlockChainSpecific {
+        guard case .Cosmos(let accountNumber, let sequence, _, let transactionType, let ibcDenomTrace, _) = specific else {
+            return specific
+        }
+        return .Cosmos(
+            accountNumber: accountNumber,
+            sequence: sequence,
+            gas: try scaledFeeAmount(for: .qbtc, msgCount: payload.msgCount, opType: payload.opType),
+            transactionType: transactionType,
+            ibcDenomTrace: ibcDenomTrace,
+            gasLimit: try scaledGasLimit(for: .qbtc, msgCount: payload.msgCount, opType: payload.opType)
+        )
+    }
 }
 
 enum CosmosStakingConfigError: Error, LocalizedError, Equatable {

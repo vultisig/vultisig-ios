@@ -821,6 +821,14 @@ struct SendCryptoVerifyLogic {
                 throw HelperError.runtimeError("maxSendPlanChangedError".localized)
             }
         }
+        // Verify and the payload build each fetch the QBTC node price. A later
+        // timeout falls back to 7,500, which can exceed the fee on screen and,
+        // on a max send, the amount reserved for that fee.
+        if tx.coin.chain == .qbtc, tx.fee > .zero {
+            guard payload.chainSpecific.gas <= tx.fee else {
+                throw HelperError.runtimeError("maxSendPlanChangedError".localized)
+            }
+        }
         guard tx.sendMaxAmount, tx.coin.chainType == .UTXO, tx.coin.isNativeToken else { return }
         guard let outcome = try await interactor.plannedOutcome(for: payload) else { return }
         guard outcome.amount == tx.amountInRaw, outcome.fee == tx.fee else {

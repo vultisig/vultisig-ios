@@ -808,6 +808,33 @@ final class SendCryptoVerifyViewModelTests: XCTestCase {
         }
     }
 
+    /// Verify and the payload build fetch the QBTC fee separately. Signing a
+    /// fee above the one on screen can overspend a max send.
+    func testValidateFormSignsQBTCAtOrBelowTheDisplayedFee() async throws {
+        let interactor = MockSendInteractor()
+        let qbtc = makeCoin(.qbtc, ticker: "QBTC", decimals: 8, isNative: true, rawBalance: "100000000")
+        let tx = try makeTransaction(coin: qbtc, fee: BigInt(750))
+        let vm = SendCryptoVerifyViewModel(transaction: tx, interactor: interactor)
+        vm.isAddressCorrect = true
+        vm.isAmountCorrect = true
+
+        interactor.fetchChainSpecificStub = { _ in
+            .Cosmos(accountNumber: 1, sequence: 1, gas: 750, transactionType: 0, ibcDenomTrace: nil, gasLimit: 300_000)
+        }
+        _ = try await vm.validateForm()
+
+        interactor.fetchChainSpecificStub = { _ in
+            .Cosmos(accountNumber: 1, sequence: 1, gas: 7_500, transactionType: 0, ibcDenomTrace: nil, gasLimit: 300_000)
+        }
+        do {
+            _ = try await vm.validateForm()
+            XCTFail("a QBTC fee above the displayed fee must not be signed")
+        } catch {
+            XCTAssertEqual((error as? HelperError)?.errorDescription,
+                           NSLocalizedString("maxSendPlanChangedError", comment: ""))
+        }
+    }
+
     // MARK: - validateForm — native EVM MAX re-fit against the signed fee
 
     /// The amount on screen came from one fee reading; the payload is built from

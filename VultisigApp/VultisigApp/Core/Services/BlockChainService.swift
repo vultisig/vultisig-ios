@@ -515,6 +515,12 @@ private extension BlockChainService {
         let amountCacheComponent = [Chain.terraClassic, .tron].contains(tx.coin.chain)
             ? "amount-\(tx.amountInRaw.description)"
             : nil
+        // QBTC staking replaces the fetched send fee with the staking fee.
+        // Keep that result out of the native-send cache slot.
+        let stakingCacheComponent = tx.coin.chain == .qbtc
+            ? tx.cosmosStakingPayload.map { "staking-\($0.opType.rawValue)-\($0.msgCount)" }
+            : nil
+        let cacheComponents = [amountCacheComponent, stakingCacheComponent].compactMap { $0 }
         let cacheKey = getCacheKey(for: tx.coin,
                                    action: .transfer,
                                    sendMaxAmount: tx.sendMaxAmount,
@@ -525,11 +531,11 @@ private extension BlockChainService {
                                    memo: tx.memo,
                                    feeMode: tx.feeMode,
                                    customByteFee: tx.customByteFee,
-                                   quote: amountCacheComponent)
+                                   quote: cacheComponents.isEmpty ? nil : cacheComponents.joined(separator: "|"))
 
         // Use centralized cache checking method
         if let cachedResult = shouldUseCache(for: tx.coin.chain, cacheKey: cacheKey) {
-            return cachedResult
+            return try qbtcChainSpecific(cachedResult, tx: tx)
         }
 
         let blockSpecific = try await fetchSpecific(
@@ -546,9 +552,20 @@ private extension BlockChainService {
             amount: tx.amountInRaw,
             customByteFee: tx.customByteFee
         )
+        let priced = try qbtcChainSpecific(blockSpecific, tx: tx)
         // Use centralized cache setting method
-        setCacheIfAllowed(for: tx.coin.chain, cacheKey: cacheKey, blockSpecific: blockSpecific)
-        return blockSpecific
+        setCacheIfAllowed(for: tx.coin.chain, cacheKey: cacheKey, blockSpecific: priced)
+        return priced
+    }
+
+    /// Native QBTC sends keep the fetched network fee. Staking signs the fee
+    /// from `CosmosStakingConfig`, so the payload co-signers display must carry
+    /// that same fee.
+    private func qbtcChainSpecific(_ specific: BlockChainSpecific, tx: SendTransaction) throws -> BlockChainSpecific {
+        guard tx.coin.chain == .qbtc, let payload = tx.cosmosStakingPayload else {
+            return specific
+        }
+        return try CosmosStakingConfig.chainSpecificApplyingQBTCStakingFee(specific, payload: payload)
     }
 
     func fetchSpecificForEVM(tx: SendTransaction) async throws -> BlockChainSpecific {
@@ -1095,6 +1112,14 @@ private extension BlockChainService {
                 )
             case .noble:
                 gas = 20000
+            case .qbtc:
+                if action == .transfer, transactionType == .unspecified, coin.isNativeToken, !isDeposit, signData == nil {
+                    let sendGasLimit = QBTCHelper.defaultGasLimit
+                    gas = try await service.fetchQbtcSendFee(gasLimit: sendGasLimit)
+                    dynamicGasLimit = sendGasLimit
+                } else {
+                    gas = QBTCNativeSendFee.fallback
+                }
             default:
                 gas = 7500
             }

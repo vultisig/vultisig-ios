@@ -117,6 +117,25 @@ struct CosmosServiceStruct {
         }
     }
 
+    // MARK: - QBTC Fee
+
+    func fetchQbtcSendFee(gasLimit: UInt64) async throws -> UInt64 {
+        guard let baseURL = config.baseURL else { return QBTCNativeSendFee.fallback }
+
+        do {
+            let response = try await httpClient.request(
+                CosmosAPI(baseURL: baseURL, endpoint: .nodeConfig),
+                responseType: CosmosNodeConfigResponse.self
+            )
+            try Task.checkCancellation()
+            return QBTCNativeSendFee.amount(minimumGasPrice: response.data.minimumGasPrice, gasLimit: gasLimit)
+        } catch {
+            try Task.checkCancellation()
+            logger.warning("QBTC node config fetch failed, using fallback fee: \(error.localizedDescription, privacy: .public)")
+            return QBTCNativeSendFee.fallback
+        }
+    }
+
     // MARK: - Terra Classic Tax
 
     /// Fetch Terra Classic's live `burn_tax_rate` from the `x/tax` module.

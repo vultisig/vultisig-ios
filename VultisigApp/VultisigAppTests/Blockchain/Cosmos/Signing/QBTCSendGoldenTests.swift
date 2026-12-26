@@ -33,12 +33,12 @@ final class QBTCSendGoldenTests: XCTestCase {
         return Coin(asset: meta, address: fromAddress, hexPublicKey: hexPublicKey)
     }
 
-    private static func makeSendPayload() -> KeysignPayload {
+    private static func makeSendPayload(gas: UInt64 = 5_000, gasLimit: UInt64? = nil) -> KeysignPayload {
         KeysignPayload(
             coin: makeCoin(),
             toAddress: toAddress,
             toAmount: 100_000_000,
-            chainSpecific: .Cosmos(accountNumber: 12_345, sequence: 2, gas: 5_000, transactionType: 0, ibcDenomTrace: nil, gasLimit: nil),
+            chainSpecific: .Cosmos(accountNumber: 12_345, sequence: 2, gas: gas, transactionType: 0, ibcDenomTrace: nil, gasLimit: gasLimit),
             utxos: [],
             memo: nil,
             swapPayload: nil,
@@ -85,5 +85,22 @@ final class QBTCSendGoldenTests: XCTestCase {
         let first = try QBTCHelper.create().getPreSignedImageHash(keysignPayload: payload)
         let second = try QBTCHelper.create().getPreSignedImageHash(keysignPayload: payload)
         XCTAssertEqual(first, second)
+    }
+
+    func testNativeSendSignsItsPricedFeeAndGasLimit() throws {
+        let gasLimit = QBTCHelper.defaultGasLimit
+        let fee = QBTCNativeSendFee.amount(minimumGasPrice: "0.0025qbtc", gasLimit: gasLimit)
+        let payload = Self.makeSendPayload(gas: fee, gasLimit: gasLimit)
+        let helper = QBTCHelper.create()
+        let hash = try XCTUnwrap(helper.getPreSignedImageHash(keysignPayload: payload).first)
+        let result = try helper.getSignedTransaction(
+            keysignPayload: payload,
+            signatures: [hash: DilithiumKeysignResponse(msg: hash, signature: Self.fakeSignatureHex)]
+        )
+        // The synthetic TxRaw pins fee.amount = 750 qbtc base units and gas_limit = 300000.
+        XCTAssertEqual(
+            result.rawTransaction,
+            "{\"tx_bytes\":\"CpABCo0BChwvY29zbW9zLmJhbmsudjFiZXRhMS5Nc2dTZW5kEm0KK3FidGMxbG0wbXd2dDhwa255bWxyYXQzejJzbHJwejB1bjQ1Z2hwMWN4MXMSK3FidGMxM3ZwMjhrbWZ4M2t6bm11a3cyMGV2OGdmazh0eXl0NDJnY3FheXoaEQoEcWJ0YxIJMTAwMDAwMDAwEl8KSgpAChsvY29zbW9zLmNyeXB0by5tbGRzYS5QdWJLZXkSIQofOi8eDZyLemlYRzYlFA8ODQwLCgkIBwYFBAMCAQABAhIECgIIARgCEhEKCwoEcWJ0YxIDNzUwEOCnEhpAq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqw==\",\"mode\":\"BROADCAST_MODE_SYNC\"}"
+        )
     }
 }
