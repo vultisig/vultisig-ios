@@ -1,6 +1,6 @@
 [
   {
-    "name": "Send QBTC",
+    "name": "Send QBTC (chain ID qbtc-1)",
     "keysign_payload": {
       "coin": {
         "chain": "QBTC",
@@ -30,7 +30,7 @@
       "lib_type": "DKLS"
     },
     "expected_image_hash": [
-      "2983aaac0d91f511d7498d3a00ca08f079e7e87a18d38c6a67f16eb3b05f9970"
+      "efe0d4064bf2d4741c26bfcb7022ec7c8599e958d34e8725a70ae3d1cdcc8cc2"
     ]
   }
 ]

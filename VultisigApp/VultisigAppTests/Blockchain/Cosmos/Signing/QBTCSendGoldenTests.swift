@@ -59,7 +59,7 @@ final class QBTCSendGoldenTests: XCTestCase {
 
     func testSendPreSignedImageHash() throws {
         let hashes = try QBTCHelper.create().getPreSignedImageHash(keysignPayload: Self.makeSendPayload())
-        XCTAssertEqual(hashes, ["b0719b343b503d381a5d755b4982b139d94f4747de095e92d980eeba50dcf81d"])
+        XCTAssertEqual(hashes, ["e71744b122c52878319cfe2bfd101cd6ac46549b96a96859c265a5acee9b3f50"])
     }
 
     func testSendSignedTransactionTxRaw() throws {

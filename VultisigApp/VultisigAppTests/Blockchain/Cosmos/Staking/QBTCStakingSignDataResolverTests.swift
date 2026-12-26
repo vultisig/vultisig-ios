@@ -35,7 +35,7 @@ final class QBTCStakingSignDataResolverTests: XCTestCase {
         // `signDirect.chainID` equals this; it is NOT a recorded signing vector
         // (the SignDoc-hash tests derive their hash from `signDirect.chainID`
         // directly, so they self-adjust).
-        static let chainId = "qbtc"
+        static let chainId = "qbtc-1"
         static let mldsaPubKeyTypeURL = "/cosmos.crypto.mldsa.PubKey"
         // ~1312-byte ML-DSA-44 pubkey — far larger than secp256k1's 33 bytes;
         // a deterministic all-0xAB fill keeps the AuthInfo bytes stable.

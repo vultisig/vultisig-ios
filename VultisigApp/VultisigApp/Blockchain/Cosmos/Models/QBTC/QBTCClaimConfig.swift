@@ -9,12 +9,12 @@
 import Foundation
 
 /// Single source of truth for the QBTC Cosmos chain-id, shared by the claim,
-/// staking, and signing paths. QBTC reached mainnet, so the chain-id is `qbtc`
-/// (the prior `qbtc-testnet` value is no longer used in production). NOTE: this
-/// is the chain-**id**, distinct from the bech32 HRP / denom / logo string which
-/// is also `"qbtc"` but unrelated and defined elsewhere.
+/// staking, and signing paths. The chain-id is `qbtc-1` (the prior `qbtc` and
+/// `qbtc-testnet` values are no longer used in production). NOTE: this is the
+/// chain-**id**, distinct from the bech32 HRP / denom / logo string which is
+/// `"qbtc"` and defined elsewhere.
 enum QBTCChain {
-    static let chainID = "qbtc"
+    static let chainID = "qbtc-1"
 }
 
 enum QBTCClaimConfig {
