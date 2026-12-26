@@ -301,6 +301,17 @@ final class CustomRPCResolutionTests: XCTestCase {
             CosmosServiceConfig(chain: .osmosis, resolver: noOverride).baseURL?.absoluteString,
             "https://osmosis-rest.publicnode.com"
         )
+        // QBTC: the service config and the status poller share one REST host
+        XCTAssertEqual(Endpoint.qbtcRestBaseURL, "https://api.qbtc.net")
+        XCTAssertEqual(Endpoint.qbtcProofServiceBaseURL, "https://proof-service.qbtc.net")
+        XCTAssertEqual(
+            CosmosServiceConfig(chain: .qbtc, resolver: noOverride).baseURL?.absoluteString,
+            Endpoint.qbtcRestBaseURL
+        )
+        XCTAssertEqual(
+            CosmosTransactionStatusAPI.getTransactionStatus(txHash: "ABC", chain: .qbtc).baseURL.absoluteString,
+            Endpoint.qbtcRestBaseURL
+        )
         // Solana
         XCTAssertEqual(SolanaAPI.rpcBaseURL.absoluteString, "https://api.vultisig.com")
         XCTAssertEqual(SolanaAPI.proxyPath, "/solana/")

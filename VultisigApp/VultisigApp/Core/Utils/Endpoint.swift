@@ -126,17 +126,17 @@ class Endpoint {
 
     // MARK: - Circle MSCA Endpoints
 
-    /// Base URL for the QBTC PLONK proof service (vultisig-proxied).
-    /// SDK default is `https://proof.qbtc.network`; we use the proxied URL
-    /// to match `vultisig-windows`. Endpoints under this base: `/health`,
-    /// `/prove`. See `QBTCProofServiceAPI`.
-    static let qbtcProofServiceBaseURL = "https://api.vultisig.com/qbtc-proof"
+    /// Base URL for the QBTC PLONK proof service. Endpoints under this base:
+    /// `/health`, `/prove`. See `QBTCProofServiceAPI`.
+    static let qbtcProofServiceBaseURL = "https://proof-service.qbtc.net"
 
     /// Base URL for the QBTC chain REST (Cosmos SDK gRPC-gateway).
     /// Endpoints under this base: `/cosmos/auth/v1beta1/accounts/{addr}`,
     /// `/cosmos/base/tendermint/v1beta1/blocks/latest`,
     /// `/qbtc/v1/params/{name}`, `/cosmos/tx/v1beta1/txs`. See `QBTCChainAPI`.
-    static let qbtcRestBaseURL = "https://api.vultisig.com/qbtc-rpc"
+    /// `CosmosServiceConfig` and `CosmosTransactionStatusAPI` read it too, so
+    /// every QBTC flow talks to the same host.
+    static let qbtcRestBaseURL = "https://api.qbtc.net"
 
     static let tronEvmServiceRpc = "https://api.vultisig.com/tron/jsonrpc"
     static let tronWalletApi = "https://api.vultisig.com/tron"

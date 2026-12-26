@@ -53,7 +53,7 @@ struct CosmosServiceConfig {
         case .akash:
             return URL(string: "https://akash-rest.publicnode.com")
         case .qbtc:
-            return URL(string: "https://api.vultisig.com/qbtc-rpc")
+            return URL(string: Endpoint.qbtcRestBaseURL)
         default:
             return nil
         }
