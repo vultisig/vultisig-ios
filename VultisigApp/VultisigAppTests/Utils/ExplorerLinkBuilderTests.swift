@@ -331,7 +331,7 @@ final class ExplorerLinkBuilderTests: XCTestCase {
         .litecoin: .init(tx: "https://blockchair.com/litecoin/transaction/0xDEADBEEF", address: "https://blockchair.com/litecoin/address/ADDR", token: "https://blockchair.com/litecoin/address/ADDR"),
         .dogecoin: .init(tx: "https://blockchair.com/dogecoin/transaction/0xDEADBEEF", address: "https://blockchair.com/dogecoin/address/ADDR", token: "https://blockchair.com/dogecoin/address/ADDR"),
         .dash: .init(tx: "https://blockchair.com/dash/transaction/0xDEADBEEF", address: "https://blockchair.com/dash/address/ADDR", token: "https://blockchair.com/dash/address/ADDR"),
-        .zcash: .init(tx: "https://blockchair.com/zcash/transaction/0xDEADBEEF", address: "https://blockchair.com/zcash/address/ADDR", token: "https://blockchair.com/zcash/address/ADDR"),
+        .zcash: .init(tx: "https://zecblock.com/tx/0xDEADBEEF", address: "https://zecblock.com/address/ADDR", token: "https://zecblock.com/address/ADDR"),
         .thorChain: .init(tx: "https://runescan.io/tx/DEADBEEF", address: "https://runescan.io/address/ADDR", token: "https://runescan.io/address/ADDR"),
         .thorChainChainnet: .init(tx: "https://runescan.io/tx/DEADBEEF?network=chainnet", address: "https://runescan.io/address/ADDR?network=chainnet", token: "https://runescan.io/address/ADDR?network=chainnet"),
         .thorChainStagenet: .init(tx: "https://runescan.io/tx/DEADBEEF?network=stagenet", address: "https://runescan.io/address/ADDR?network=stagenet", token: "https://runescan.io/address/ADDR?network=stagenet"),

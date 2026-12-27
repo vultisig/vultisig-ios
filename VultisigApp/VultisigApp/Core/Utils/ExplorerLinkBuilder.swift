@@ -241,8 +241,8 @@ enum ExplorerLinkBuilder {
             address: { "https://blockchair.com/dash/address/\($0)" }
         ),
         .zcash: ExplorerConfig(
-            tx: { "https://blockchair.com/zcash/transaction/\($0)" },
-            address: { "https://blockchair.com/zcash/address/\($0)" }
+            tx: { "https://zecblock.com/tx/\($0)" },
+            address: { "https://zecblock.com/address/\($0)" }
         ),
         .thorChain: ExplorerConfig(
             tx: { "https://runescan.io/tx/\($0.stripHexPrefix())" },
