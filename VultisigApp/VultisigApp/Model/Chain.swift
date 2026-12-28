@@ -272,7 +272,7 @@ extension Chain {
     static var keyImportEnabledChains: [Chain] {
         supportedCases.filter {
             switch $0 {
-            case .cardano, .thorChainChainnet, .thorChainStagenet, .polygonV2, .qbtc, .near:
+            case .cardano, .thorChainChainnet, .thorChainStagenet, .polygonV2, .qbtc:
                 return false
             default:
                 return true
