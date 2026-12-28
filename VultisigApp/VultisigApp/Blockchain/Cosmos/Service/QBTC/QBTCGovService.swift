@@ -6,9 +6,9 @@
 //  governance proposals tab. Goes through the shared `HTTPClient` per the
 //  networking rule — the view-model calls only this service.
 //
-//  Hits `/cosmos/gov/v1/...` on the qbtc-rpc proxy (verified live: the
-//  proxy passes the standard cosmos gov paths). The vote *message* the user
-//  signs stays at gov v1beta1 (`QBTCHelper`) — only the read path is v1.
+//  Hits `/cosmos/gov/v1/...` on the QBTC REST API
+//  (`Endpoint.qbtcRestBaseURL`). The vote *message* the user signs stays at
+//  gov v1beta1 (`QBTCHelper`) — only the read path is v1.
 //
 
 import Foundation

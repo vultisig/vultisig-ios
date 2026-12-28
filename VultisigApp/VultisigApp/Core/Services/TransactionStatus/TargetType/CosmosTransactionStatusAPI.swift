@@ -53,7 +53,7 @@ enum CosmosTransactionStatusAPI: TargetType {
         case .akash:
             return "https://akash-rest.publicnode.com"
         case .qbtc:
-            return "https://api.vultisig.com/qbtc-rpc"
+            return Endpoint.qbtcRestBaseURL
         default:
             return "https://cosmos-rest.publicnode.com"
         }

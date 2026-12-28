@@ -4,7 +4,7 @@
 //
 //  Read-side DTOs for the Cosmos-SDK x/gov v1 LCD endpoints used by the
 //  QBTC governance proposals tab. Shape mirrors the `/cosmos/gov/v1/...`
-//  REST responses served by the qbtc-rpc proxy — snake_case on the wire,
+//  REST responses served by the QBTC REST API — snake_case on the wire,
 //  mapped to camelCase domain value types here via `CodingKeys` + `toX()`
 //  mappers, in the same style as `CosmosStakingDTOs`.
 //

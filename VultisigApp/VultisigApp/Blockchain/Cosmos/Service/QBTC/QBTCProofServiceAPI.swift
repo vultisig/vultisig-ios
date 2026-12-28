@@ -2,7 +2,7 @@
 //  QBTCProofServiceAPI.swift
 //  VultisigApp
 //
-//  TargetType for the QBTC proof service (vultisig-proxied PLONK prover).
+//  TargetType for the QBTC proof service (PLONK prover).
 //  Mirrors vultisig-sdk/.../proofService.ts.
 //
 
