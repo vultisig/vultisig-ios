@@ -156,10 +156,10 @@ final class QBTCChainService: Sendable {
         minConfirmations: UInt32
     ) -> [ClaimableUtxo] {
         utxos.filter { utxo in
-            guard let height = utxo.blockHeight, processedHeight >= height else {
-                return false
-            }
-            return height == 0 || Self.confirmations(blockHeight: height, processedHeight: processedHeight) >= minConfirmations
+            guard let height = utxo.blockHeight else { return false }
+            // Genesis entries and a zero confirmation requirement bypass the gate.
+            if height == 0 || minConfirmations == 0 { return true }
+            return Self.confirmations(blockHeight: height, processedHeight: processedHeight) >= minConfirmations
         }
     }
 

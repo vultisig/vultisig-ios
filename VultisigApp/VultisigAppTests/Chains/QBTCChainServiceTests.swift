@@ -101,7 +101,8 @@ final class QBTCChainServiceTests: XCTestCase {
             ClaimableUtxo(txid: Self.confTxid1, vout: 0, amount: 1, blockHeight: 101),
             ClaimableUtxo(txid: Self.confTxid2, vout: 1, amount: 1, blockHeight: nil)
         ]
-        XCTAssertTrue(service.filterSufficientlyConfirmed(utxos, processedHeight: 100, minConfirmations: 0).isEmpty)
+        XCTAssertTrue(service.filterSufficientlyConfirmed(utxos, processedHeight: 100, minConfirmations: 1).isEmpty)
+        XCTAssertEqual(service.filterSufficientlyConfirmed(utxos, processedHeight: 100, minConfirmations: 0), [utxos[0]])
     }
 
     func testRegisteredGenesisUTXOHasNoMaturityGate() {
