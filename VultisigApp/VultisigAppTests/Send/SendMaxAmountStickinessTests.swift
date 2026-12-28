@@ -294,6 +294,9 @@ final class SendMaxAmountStickinessTests: XCTestCase {
     /// clobber the field they moved to.
     func testMovingToTheFiatFieldCancelsTheCryptoFieldsPendingCommit() async {
         let btc = SendFormFixture.makeBTC(rawBalance: "100000000")
+        // Other tests populate the process-wide rate cache for BTC.
+        btc.priceProviderId = "send-max-unpriced-\(UUID().uuidString)"
+        XCTAssertEqual(btc.price, 0, "precondition: the fixture has no cached rate")
         let vm = SendFormFixture.make(coin: btc)
 
         let cryptoCommit = typeAmount("0.4", into: vm)

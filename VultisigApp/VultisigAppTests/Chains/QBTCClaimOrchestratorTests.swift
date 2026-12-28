@@ -28,8 +28,8 @@ final class QBTCClaimOrchestratorTests: XCTestCase {
     /// size doesn't matter for these tests).
     static let mldsaPubkeyHex = String(repeating: "ab", count: 32)
 
-    static let btcAddress = "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa" // P2PKH
-    static let qbtcAddress = "qbtc1abc"
+    nonisolated static let btcAddress = "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa" // P2PKH
+    nonisolated static let qbtcAddress = "qbtc1abc"
 
     static let utxos = [
         ClaimableUtxo(txid: String(repeating: "aa", count: 32), vout: 0, amount: 60_000, blockHeight: nil),
