@@ -55,7 +55,7 @@ final class QBTCChainService: Sendable {
             response = try await httpClient.request(QBTCChainAPI.utxo(txid: txid, vout: vout))
         } catch HTTPError.statusCode(500, let data) {
             // The REST gateway also wraps a missing key in a gRPC code 2 error.
-            struct GatewayError: Decodable {
+            struct GatewayError: Codable {
                 let code: Int
                 let message: String
             }
@@ -139,7 +139,7 @@ final class QBTCChainService: Sendable {
 
     /// Highest Bitcoin block applied to QBTC state, not the Bitcoin tip.
     func lastProcessedBlock() async throws -> UInt32 {
-        struct Response: Decodable {
+        struct Response: Codable {
             let height: String
         }
         let response = try await httpClient.request(

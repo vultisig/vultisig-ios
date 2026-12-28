@@ -6,6 +6,8 @@
 import OSLog
 import SwiftData
 
+private let logger = Logger(subsystem: "com.vultisig.app", category: "qbtc-address-rederivation-migration")
+
 /// Re-derives the address of every persisted QBTC coin with the ML-DSA-65
 /// scheme, `bech32("qbtc", SHA256(pubkey)[:20])`. `Coin.address` and the
 /// address-bearing `Coin.id` are stored values that are never refreshed, so a
@@ -18,8 +20,6 @@ struct QBTCAddressRederivationMigration: @MainActor AppMigration {
     private enum MigrationError: Error {
         case missingModelContext
     }
-
-    private let logger = Log.app.service
 
     let version: Int = 10
 

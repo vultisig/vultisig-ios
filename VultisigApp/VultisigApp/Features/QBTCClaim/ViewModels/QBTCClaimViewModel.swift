@@ -228,7 +228,14 @@ final class QBTCClaimViewModel: ObservableObject {
                 state = .blocked(reason: .killSwitchClosed)
                 return
             }
+        } catch {
+            // Kill-switch query failures fail closed, independently of UTXO loading.
+            state = .blocked(reason: .killSwitchClosed)
+            logger.warning("Kill-switch query failed (treating as closed): \(error.localizedDescription)")
+            return
+        }
 
+        do {
             let fetchedUtxos = try await utxosTask
             self.utxos = fetchedUtxos.utxos
             // Reconcile selection against the freshly fetched set so a
@@ -244,10 +251,6 @@ final class QBTCClaimViewModel: ObservableObject {
             } else {
                 state = .selecting
             }
-        } catch let error as QBTCChainServiceError {
-            // Kill-switch query errors fail-closed.
-            state = .blocked(reason: .killSwitchClosed)
-            logger.warning("Kill-switch query failed (treating as closed): \(error.localizedDescription)")
         } catch {
             // UTXO fetch error — surface to the user.
             state = .blocked(reason: .utxoFetchFailed(message: error.localizedDescription))
