@@ -10,7 +10,15 @@ import Foundation
 struct TokenSearchService {
     static let shared = TokenSearchService()
 
-    private init() {}
+    private let cacheOverride: SwapTokenListCache?
+
+    init(cache: SwapTokenListCache? = nil) {
+        cacheOverride = cache
+    }
+
+    @MainActor var tokenCache: SwapTokenListCache {
+        cacheOverride ?? .shared
+    }
 
     /// The chain's token list for search / add-token, served from
     /// `SwapTokenListCache` when fresh (instant, no network) and refetched via
@@ -26,7 +34,7 @@ struct TokenSearchService {
     /// and the swap pickers read them fresh from `SecuredAssetTokenProvider`
     /// so an asset whose pool stops being Available drops out within minutes.
     func loadTokens(for chain: Chain) async throws -> [CoinMeta] {
-        try await SwapTokenListCache.shared.tokens(for: chain) {
+        try await tokenCache.tokens(for: chain) {
             try await self.fetchUncached(for: chain)
         }
     }

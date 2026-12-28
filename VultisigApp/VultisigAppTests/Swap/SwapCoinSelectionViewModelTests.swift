@@ -18,9 +18,10 @@ import XCTest
 @MainActor
 final class SwapCoinSelectionViewModelTests: XCTestCase {
 
-    override func tearDown() {
-        SwapTokenListCache.shared.clearCache()
-        super.tearDown()
+    private lazy var cache = SwapTokenListCache()
+
+    private var tokenSearchService: TokenSearchService {
+        TokenSearchService(cache: cache)
     }
 
     // MARK: - filterTokens
@@ -87,12 +88,13 @@ final class SwapCoinSelectionViewModelTests: XCTestCase {
         let registry = DestinationTokenRegistry()
         registry.register(provider)
 
-        SwapTokenListCache.shared.setCached([meta("USDC")], for: .ethereum)
+        cache.setCached([meta("USDC")], for: .ethereum)
 
         let vm = SwapCoinSelectionViewModel(
             vault: makeVault(),
             selectedCoin: makeCoin("ETH", isNative: true),
             isDestination: true,
+            service: tokenSearchService,
             registry: registry
         )
 
@@ -127,12 +129,13 @@ final class SwapCoinSelectionViewModelTests: XCTestCase {
         // After the first publish, a query with no match must land in the
         // genuine no-results state: not loading, nothing filtered.
         let registry = DestinationTokenRegistry()
-        SwapTokenListCache.shared.setCached([meta("USDC")], for: .ethereum)
+        cache.setCached([meta("USDC")], for: .ethereum)
 
         let vm = SwapCoinSelectionViewModel(
             vault: makeVault(),
             selectedCoin: makeCoin("ETH", isNative: true),
             isDestination: true,
+            service: tokenSearchService,
             registry: registry
         )
         vm.searchText = "zzz"
@@ -147,12 +150,13 @@ final class SwapCoinSelectionViewModelTests: XCTestCase {
     func testForceRefreshAfterCustomTokenAddedPublishesNewVaultCoinForActiveQuery() async {
         let registry = DestinationTokenRegistry()
         let vault = makeVault()
-        SwapTokenListCache.shared.setCached([meta("USDC")], for: .ethereum)
+        cache.setCached([meta("USDC")], for: .ethereum)
 
         let vm = SwapCoinSelectionViewModel(
             vault: vault,
             selectedCoin: makeCoin("ETH", isNative: true),
             isDestination: true,
+            service: tokenSearchService,
             registry: registry
         )
         vm.searchText = "CSTM"
@@ -182,12 +186,13 @@ final class SwapCoinSelectionViewModelTests: XCTestCase {
         let registry = DestinationTokenRegistry()
         registry.register(provider)
 
-        SwapTokenListCache.shared.setCached([meta("USDC")], for: .ethereum)
+        cache.setCached([meta("USDC")], for: .ethereum)
 
         let vm = SwapCoinSelectionViewModel(
             vault: makeVault(),
             selectedCoin: makeCoin("ETH", isNative: true),
             isDestination: true,
+            service: tokenSearchService,
             registry: registry
         )
 
@@ -216,12 +221,13 @@ final class SwapCoinSelectionViewModelTests: XCTestCase {
         let registry = DestinationTokenRegistry()
         registry.register(provider)
 
-        SwapTokenListCache.shared.setCached([meta("USDC")], for: .ethereum)
+        cache.setCached([meta("USDC")], for: .ethereum)
 
         let vm = SwapCoinSelectionViewModel(
             vault: makeVault(),
             selectedCoin: makeCoin("ETH", isNative: true),
             isDestination: true,
+            service: tokenSearchService,
             registry: registry
         )
 
@@ -250,12 +256,13 @@ final class SwapCoinSelectionViewModelTests: XCTestCase {
         let registry = DestinationTokenRegistry()
         registry.register(provider)
 
-        SwapTokenListCache.shared.setCached([meta("USDC")], for: .ethereum)
+        cache.setCached([meta("USDC")], for: .ethereum)
 
         let vm = SwapCoinSelectionViewModel(
             vault: makeVault(),
             selectedCoin: makeCoin("ETH", isNative: true),
             isDestination: false,
+            service: tokenSearchService,
             registry: registry
         )
 
@@ -284,12 +291,13 @@ final class SwapCoinSelectionViewModelTests: XCTestCase {
         let registry = DestinationTokenRegistry()
         registry.register(provider)
 
-        XCTAssertNil(SwapTokenListCache.shared.cached(for: .bitcoin), "Precondition: cold cache")
+        XCTAssertNil(cache.cached(for: .bitcoin), "Precondition: cold cache")
 
         let vm = SwapCoinSelectionViewModel(
             vault: makeVault(),
             selectedCoin: makeCoin("ETH", isNative: true),
             isDestination: true,
+            service: tokenSearchService,
             registry: registry
         )
 
@@ -307,6 +315,7 @@ final class SwapCoinSelectionViewModelTests: XCTestCase {
         await fetchTask.value
 
         XCTAssertTrue(vm.filteredTokens.contains { $0.ticker == "NOVL" }, "Provider token must append once the registry returns")
+        XCTAssertNotNil(cache.cached(for: .bitcoin), "The cold fetch populates the same cache used by the picker")
     }
 
     func testColdCacheSourcePickerPublishesOnceWithoutRegistry() async throws {
@@ -317,12 +326,13 @@ final class SwapCoinSelectionViewModelTests: XCTestCase {
         let registry = DestinationTokenRegistry()
         registry.register(provider)
 
-        XCTAssertNil(SwapTokenListCache.shared.cached(for: .bitcoin), "Precondition: cold cache")
+        XCTAssertNil(cache.cached(for: .bitcoin), "Precondition: cold cache")
 
         let vm = SwapCoinSelectionViewModel(
             vault: makeVault(),
             selectedCoin: makeCoin("ETH", isNative: true),
             isDestination: false,
+            service: tokenSearchService,
             registry: registry
         )
         XCTAssertTrue(vm.isLoading, "Source-side cold open starts on the spinner")
@@ -337,6 +347,7 @@ final class SwapCoinSelectionViewModelTests: XCTestCase {
         XCTAssertFalse(vm.filteredTokens.contains { $0.ticker == "NOVL" }, "Source side must not pull destination-provider tokens")
         XCTAssertFalse(provider.wasQueried, "Source side must not consult the destination registry")
         await fetchTask.value
+        XCTAssertNotNil(cache.cached(for: .bitcoin), "The cold fetch populates the same cache used by the picker")
     }
 
     // MARK: - Helpers
@@ -346,6 +357,7 @@ final class SwapCoinSelectionViewModelTests: XCTestCase {
             vault: makeVault(),
             selectedCoin: makeCoin("ETH", isNative: true),
             isDestination: true,
+            service: tokenSearchService,
             registry: DestinationTokenRegistry()
         )
     }
