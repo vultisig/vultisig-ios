@@ -71,7 +71,8 @@ final class QBTCChainService: Sendable {
             return .notIndexed
         }
         let decoded = try JSONDecoder().decode(QBTCUtxoQueryResponse.self, from: response.data)
-        guard let entitled = UInt64(decoded.utxo.entitledAmount), decoded.utxo.txid == txid else {
+        guard let entitled = UInt64(decoded.utxo.entitledAmount ?? "0"),
+              decoded.utxo.txid == txid, (decoded.utxo.vout ?? 0) == vout else {
             throw HTTPError.invalidResponse
         }
         if entitled == 0 {

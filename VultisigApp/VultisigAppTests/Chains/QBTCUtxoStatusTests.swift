@@ -42,6 +42,30 @@ final class QBTCUtxoStatusTests: XCTestCase {
         XCTAssertEqual(status, .claimed)
     }
 
+    func testFetchUtxoStatusReportsClaimedWhenDefaultEntitlementIsOmitted() async throws {
+        let json = #"{"utxo":{"txid":"\#(Self.txid1)"}}"#
+        let service = QBTCChainService(httpClient: MockUtxoHTTPClient(routes: [
+            "/qbtc/v1/utxo/\(Self.txid1)/0": .ok(body: json)
+        ]))
+        let status = try await service.fetchUtxoStatus(txid: Self.txid1, vout: 0)
+        XCTAssertEqual(status, .claimed)
+    }
+
+    func testFetchUtxoStatusRejectsWrongOutputIndex() async {
+        let json = #"{"utxo":{"txid":"\#(Self.txid1)","vout":1,"entitled_amount":"100000"}}"#
+        let service = QBTCChainService(httpClient: MockUtxoHTTPClient(routes: [
+            "/qbtc/v1/utxo/\(Self.txid1)/0": .ok(body: json)
+        ]))
+        do {
+            _ = try await service.fetchUtxoStatus(txid: Self.txid1, vout: 0)
+            XCTFail("A response for a different outpoint cannot establish eligibility")
+        } catch HTTPError.invalidResponse {
+            // Expected.
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
     func testFetchUtxoStatusReportsNotIndexedOn404() async throws {
         let mock = MockUtxoHTTPClient(routes: [
             "/qbtc/v1/utxo/\(Self.txid1)/0": .notFound
@@ -81,7 +105,7 @@ final class QBTCUtxoStatusTests: XCTestCase {
         ]
         let mock = MockUtxoHTTPClient(routes: [
             "/qbtc/v1/utxo/\(Self.txid1)/0": .ok(body: #"{"utxo":{"txid":"\#(Self.txid1)","entitled_amount":"100000"}}"#),
-            "/qbtc/v1/utxo/\(Self.txid2)/1": .ok(body: #"{"utxo":{"txid":"\#(Self.txid2)","entitled_amount":"0"}}"#),
+            "/qbtc/v1/utxo/\(Self.txid2)/1": .ok(body: #"{"utxo":{"txid":"\#(Self.txid2)","vout":1,"entitled_amount":"0"}}"#),
             "/qbtc/v1/utxo/\(Self.txid3)/2": .notFound
         ])
         let service = QBTCChainService(httpClient: mock)
@@ -132,7 +156,7 @@ final class QBTCUtxoStatusTests: XCTestCase {
         }
         var routes: [String: MockResponse] = [:]
         for utxo in utxos {
-            let body = #"{"utxo":{"txid":"\#(utxo.txid)","entitled_amount":"\#(utxo.amount)"}}"#
+            let body = #"{"utxo":{"txid":"\#(utxo.txid)","vout":\#(utxo.vout),"entitled_amount":"\#(utxo.amount)"}}"#
             routes["/qbtc/v1/utxo/\(utxo.txid)/\(utxo.vout)"] = .ok(body: body)
         }
         let service = QBTCChainService(httpClient: MockUtxoHTTPClient(routes: routes))

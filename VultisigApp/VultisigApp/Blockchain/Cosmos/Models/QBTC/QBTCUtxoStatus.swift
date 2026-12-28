@@ -29,11 +29,13 @@ struct QBTCUtxoQueryResponse: Codable {
 
     struct Utxo: Codable {
         let txid: String
-        let entitledAmount: String
+        let vout: UInt32?
+        let entitledAmount: String?
         let blockHeight: String?
 
         enum CodingKeys: String, CodingKey {
             case txid
+            case vout
             case entitledAmount = "entitled_amount"
             case blockHeight = "block_height"
         }
