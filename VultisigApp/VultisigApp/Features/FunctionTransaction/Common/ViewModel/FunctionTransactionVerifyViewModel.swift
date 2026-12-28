@@ -103,7 +103,7 @@ class FunctionTransactionVerifyViewModel: ObservableObject {
             // `signData.signDirect` — it's the one field that round-trips
             // through the proto, so the peer device rebuilds the identical
             // SignDoc hash. The only difference is the AuthInfo pubkey type:
-            // QBTC's resolver path stamps `/cosmos.crypto.mldsa.PubKey`
+            // QBTC's resolver path stamps `/cosmos.crypto.mldsa65.PubKey`
             // (post-quantum) instead of secp256k1, and `QBTCHelper` consumes
             // those `signDirect` bytes directly rather than via WalletCore.
             if tx.cosmosStakingPayload != nil {

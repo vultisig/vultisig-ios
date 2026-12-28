@@ -3,18 +3,15 @@
 //  VultisigApp
 //
 //  Discovery of unspent Bitcoin UTXOs that may be claimed on QBTC.
-//  Mirrors vultisig-sdk/.../getClaimableUtxos.ts: lookup-only, no
-//  filtering of already-claimed UTXOs. The chain rejects them at
-//  execution; tracked at btcq-org/qbtc#134.
+//  Bitcoin discovery supplies the candidates. QBTCChainService checks
+//  registered entitlements and processed-block maturity separately.
 //
 
 import Foundation
 
 /// The unspent Bitcoin UTXOs at an address plus the chain tip height that
-/// the same Blockchair response reported. The tip is needed to compute each
-/// UTXO's confirmation count for the QBTC claim confirmation gate; it is
-/// `nil` when Blockchair omits `context.state` (the gate then fails open —
-/// see `QBTCChainService.filterSufficientlyConfirmed`).
+/// the same Blockchair response reported. Claim eligibility uses QBTC's
+/// processed height instead of this Bitcoin tip.
 struct QBTCClaimableUtxosResult {
     let utxos: [ClaimableUtxo]
     let btcTipHeight: UInt32?
@@ -34,7 +31,7 @@ extension BlockchairService {
     /// Blockchair response. Reuses the existing blockchair fetch (and cache).
     ///
     /// The tip comes from `context.state` (the latest block Blockchair has
-    /// indexed) so confirmations can be computed without an extra round-trip.
+    /// indexed). It is independent of the QBTC processed height.
     ///
     /// - Parameters:
     ///   - bitcoinCoin: The Bitcoin coin meta (caller supplies this from

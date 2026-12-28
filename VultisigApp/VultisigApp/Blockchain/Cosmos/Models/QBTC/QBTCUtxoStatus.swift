@@ -12,8 +12,8 @@
 import Foundation
 
 enum QBTCUtxoStatus: Equatable {
-    /// Chain knows the UTXO and `entitled_amount > 0`. Mint will succeed.
-    case claimable(entitledAmount: UInt64)
+    /// Chain knows the UTXO and `entitled_amount > 0`. Maturity is checked separately.
+    case claimable(entitledAmount: UInt64, blockHeight: UInt32)
     /// Chain knows the UTXO but `entitled_amount == 0`. Already claimed.
     case claimed
     /// Chain returned 404 — bifrost has not indexed this UTXO yet.
@@ -29,11 +29,15 @@ struct QBTCUtxoQueryResponse: Codable {
 
     struct Utxo: Codable {
         let txid: String
-        let entitledAmount: String
+        let vout: UInt32?
+        let entitledAmount: String?
+        let blockHeight: String?
 
         enum CodingKeys: String, CodingKey {
             case txid
+            case vout
             case entitledAmount = "entitled_amount"
+            case blockHeight = "block_height"
         }
     }
 }

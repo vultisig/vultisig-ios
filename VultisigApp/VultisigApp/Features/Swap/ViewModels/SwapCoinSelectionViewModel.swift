@@ -26,6 +26,7 @@ class SwapCoinSelectionViewModel: ObservableObject {
     let isDestination: Bool
 
     private let logic: SwapCoinSelectionLogic
+    private let tokenCache: SwapTokenListCache
     private var cancellable: AnyCancellable?
 
     /// Per-chain cache of the fully-assembled + sorted picker list for the
@@ -42,15 +43,18 @@ class SwapCoinSelectionViewModel: ObservableObject {
         vault: Vault,
         selectedCoin: Coin,
         isDestination: Bool,
+        service: TokenSearchService = .shared,
         registry: DestinationTokenRegistry? = nil
     ) {
         self.vault = vault
         self.selectedCoin = selectedCoin
         self.isDestination = isDestination
+        self.tokenCache = service.tokenCache
         self.logic = SwapCoinSelectionLogic(
             vault: vault,
             selectedCoin: selectedCoin,
             isDestination: isDestination,
+            service: service,
             registry: registry
         )
     }
@@ -96,7 +100,7 @@ class SwapCoinSelectionViewModel: ObservableObject {
         // cold load (no cached entry) spins only until its first publish:
         // destination side paints the curated-native + vault-coin list right
         // away, source side when the external list lands.
-        let cached = await MainActor.run { SwapTokenListCache.shared.cached(for: chain) }
+        let cached = await MainActor.run { tokenCache.cached(for: chain) }
 
         if let cached {
             await MainActor.run { error = nil }
@@ -104,7 +108,7 @@ class SwapCoinSelectionViewModel: ObservableObject {
 
             // Refresh a stale entry silently in the background — still no
             // spinner. The cache coalesces + fail-opens, so this is cheap.
-            let stale = await MainActor.run { SwapTokenListCache.shared.isStale(chain) }
+            let stale = await MainActor.run { tokenCache.isStale(chain) }
             if stale {
                 await refresh(chain: chain)
             }

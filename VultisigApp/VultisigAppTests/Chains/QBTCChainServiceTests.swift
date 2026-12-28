@@ -56,20 +56,20 @@ final class QBTCChainServiceTests: XCTestCase {
 
     // MARK: - confirmations
 
-    func testConfirmationsCountsMiningBlockAsFirst() {
-        // Mined exactly at the tip ⇒ 1 confirmation.
-        XCTAssertEqual(QBTCChainService.confirmations(blockHeight: 100, tipHeight: 100), 1)
-        // 144 blocks deep: tip 952877, mined at 952734 ⇒ 144 confs.
-        XCTAssertEqual(QBTCChainService.confirmations(blockHeight: 952_734, tipHeight: 952_877), 144)
+    func testConfirmationsCountsProcessedBlocksAfterMining() {
+        // Mined exactly at the processed height ⇒ 0 additional blocks.
+        XCTAssertEqual(QBTCChainService.confirmations(blockHeight: 100, processedHeight: 100), 0)
+        // 144 blocks deep: tip 952877, mined at 952733 ⇒ 144 confs.
+        XCTAssertEqual(QBTCChainService.confirmations(blockHeight: 952_733, processedHeight: 952_877), 144)
     }
 
     func testConfirmationsTreatsNilHeightAsZero() {
-        XCTAssertEqual(QBTCChainService.confirmations(blockHeight: nil, tipHeight: 952_877), 0)
+        XCTAssertEqual(QBTCChainService.confirmations(blockHeight: nil, processedHeight: 952_877), 0)
     }
 
     func testConfirmationsClampsWhenTipLagsHeight() {
         // Stale tip / reorg: height ahead of tip must not underflow.
-        XCTAssertEqual(QBTCChainService.confirmations(blockHeight: 200, tipHeight: 100), 0)
+        XCTAssertEqual(QBTCChainService.confirmations(blockHeight: 200, processedHeight: 100), 0)
     }
 
     // MARK: - filterSufficientlyConfirmed
@@ -83,30 +83,41 @@ final class QBTCChainServiceTests: XCTestCase {
         let tip: UInt32 = 1_000_000
         let utxos = [
             // 144 confs exactly — kept (boundary).
-            ClaimableUtxo(txid: Self.confTxid1, vout: 0, amount: 1, blockHeight: tip - 143),
+            ClaimableUtxo(txid: Self.confTxid1, vout: 0, amount: 1, blockHeight: tip - 144),
             // 143 confs — hidden (one short).
-            ClaimableUtxo(txid: Self.confTxid2, vout: 1, amount: 2, blockHeight: tip - 142),
+            ClaimableUtxo(txid: Self.confTxid2, vout: 1, amount: 2, blockHeight: tip - 143),
             // nil height (mempool) — always hidden.
             ClaimableUtxo(txid: Self.confTxid3, vout: 2, amount: 3, blockHeight: nil)
         ]
 
-        let kept = service.filterSufficientlyConfirmed(utxos, btcTipHeight: tip, minConfirmations: 144)
+        let kept = service.filterSufficientlyConfirmed(utxos, processedHeight: tip, minConfirmations: 144)
 
         XCTAssertEqual(kept.map(\.txid), [Self.confTxid1])
     }
 
-    func testFilterSufficientlyConfirmedFailsOpenWhenTipUnknown() {
-        // Tip unavailable ⇒ can't prove anything under-confirmed ⇒ keep all,
-        // including the nil-height entry. Mirrors filterClaimable fail-open.
+    func testFilterSufficientlyConfirmedRejectsHeightAheadOfProcessedTip() {
         let service = QBTCChainService(httpClient: NoopHTTPClient())
         let utxos = [
-            ClaimableUtxo(txid: Self.confTxid1, vout: 0, amount: 1, blockHeight: 10),
-            ClaimableUtxo(txid: Self.confTxid2, vout: 1, amount: 2, blockHeight: nil)
+            ClaimableUtxo(txid: Self.confTxid1, vout: 0, amount: 1, blockHeight: 101),
+            ClaimableUtxo(txid: Self.confTxid2, vout: 1, amount: 1, blockHeight: nil)
         ]
+        XCTAssertTrue(service.filterSufficientlyConfirmed(utxos, processedHeight: 100, minConfirmations: 1).isEmpty)
+        XCTAssertEqual(service.filterSufficientlyConfirmed(utxos, processedHeight: 100, minConfirmations: 0), [utxos[0]])
+    }
 
-        let kept = service.filterSufficientlyConfirmed(utxos, btcTipHeight: nil, minConfirmations: 144)
+    func testRegisteredGenesisUTXOHasNoMaturityGate() {
+        let service = QBTCChainService(httpClient: NoopHTTPClient())
+        let utxo = ClaimableUtxo(txid: Self.confTxid1, vout: 0, amount: 1, blockHeight: 0)
+        XCTAssertEqual(service.filterSufficientlyConfirmed([utxo], processedHeight: 100, minConfirmations: 4_320), [utxo])
+    }
 
-        XCTAssertEqual(kept.count, 2)
+    func testLastProcessedBlockReadsChainHeight() async throws {
+        let mock = StubParamHTTPClient(
+            path: "/qbtc/v1/last_processed_block",
+            body: #"{"height":"981987"}"#
+        )
+        let height = try await QBTCChainService(httpClient: mock).lastProcessedBlock()
+        XCTAssertEqual(height, 981_987)
     }
 
     // MARK: - DTO decoding
@@ -151,9 +162,7 @@ final class QBTCChainServiceTests: XCTestCase {
             _ = try await service.minUtxoConfirmationBlocks()
             XCTFail("expected parse to throw on non-numeric param value")
         } catch let error as QBTCChainServiceError {
-            // Pin the contract: callers (confirmationGated) only fail-open on
-            // *this* error, so a generic throw assertion would mask a regression
-            // that surfaced an unrelated failure here.
+            // The malformed chain parameter must be reported directly.
             guard case .invalidParamValue(let raw) = error else {
                 return XCTFail("expected .invalidParamValue, got \(error)")
             }

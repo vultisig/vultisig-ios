@@ -180,7 +180,8 @@ final class QBTCClaimEligibilityCheckerTests: XCTestCase {
         let blockchair = MockBlockchairService()
         let chain = MockQBTCChainService()
         let tip: UInt32 = 1_000_000
-        blockchair.tipHeight = tip
+        chain.processedHeight = tip
+        blockchair.tipHeight = tip + 5_000
         // Both mined within the last few blocks ⇒ << 144 confirmations.
         blockchair.fetchHandler = { _, _ in
             [
@@ -195,9 +196,7 @@ final class QBTCClaimEligibilityCheckerTests: XCTestCase {
 
         XCTAssertEqual(checker.state, .ineligible)
         XCTAssertEqual(chain.minConfirmationsCallCount, 1)
-        // The confirmation gate removes every UTXO before the entitlement
-        // filter, so `filterClaimable` is invoked once on an empty set — a
-        // guarded no-op that makes zero per-UTXO chain queries.
+        // The entitlement lookup supplies the heights checked by the maturity gate.
         XCTAssertEqual(chain.filterCallCount, 1)
     }
 
@@ -207,7 +206,8 @@ final class QBTCClaimEligibilityCheckerTests: XCTestCase {
         let blockchair = MockBlockchairService()
         let chain = MockQBTCChainService()
         let tip: UInt32 = 1_000_000
-        blockchair.tipHeight = tip
+        chain.processedHeight = tip
+        blockchair.tipHeight = tip + 5_000
         blockchair.fetchHandler = { _, _ in
             [
                 // 200 confs — kept.
@@ -224,14 +224,30 @@ final class QBTCClaimEligibilityCheckerTests: XCTestCase {
         XCTAssertEqual(checker.state, .eligible(count: 1, totalSats: 50_000))
     }
 
-    /// If the `MinUtxoConfirmationBlocks` fetch throws, the gate fails open
-    /// (keeps all UTXOs) rather than hiding ones the user can see.
-    func testConfirmationGateFailsOpenWhenThresholdFetchThrows() async {
+    func testUsesRegisteredHeightInsteadOfBitcoinDiscoveryHeight() async {
+        let blockchair = MockBlockchairService()
+        let chain = MockQBTCChainService()
+        chain.processedHeight = 1_000_000
+        chain.minConfirmationsHandler = { 4_320 }
+        blockchair.fetchHandler = { _, _ in
+            [ClaimableUtxo(txid: Self.utxoA.txid, vout: 0, amount: 50_000, blockHeight: 990_000)]
+        }
+        chain.filterHandler = { _ in
+            [ClaimableUtxo(txid: Self.utxoA.txid, vout: 0, amount: 50_000, blockHeight: 999_000)]
+        }
+        let checker = makeChecker(blockchair: blockchair, chain: chain)
+        await checker.check(btcCoin: makeBtcCoin(), vaultPubKeyECDSA: Self.testVaultPubKey)
+        XCTAssertEqual(checker.state, .ineligible)
+    }
+
+    /// If the threshold fetch throws, eligibility cannot be verified.
+    func testConfirmationGateFailsWhenThresholdFetchThrows() async {
         let blockchair = MockBlockchairService()
         let chain = MockQBTCChainService()
         let tip: UInt32 = 1_000_000
-        blockchair.tipHeight = tip
-        // Under-confirmed, but the threshold fetch fails ⇒ kept anyway.
+        chain.processedHeight = tip
+        blockchair.tipHeight = tip + 5_000
+        // Under-confirmed and threshold unavailable.
         blockchair.fetchHandler = { _, _ in
             [ClaimableUtxo(txid: String(repeating: "a", count: 64), vout: 0, amount: 50_000, blockHeight: tip - 1)]
         }
@@ -240,7 +256,7 @@ final class QBTCClaimEligibilityCheckerTests: XCTestCase {
 
         await checker.check(btcCoin: makeBtcCoin(), vaultPubKeyECDSA: Self.testVaultPubKey)
 
-        XCTAssertEqual(checker.state, .eligible(count: 1, totalSats: 50_000))
+        XCTAssertEqual(checker.state, .ineligible)
     }
 
     // MARK: - 6. Ineligible — kill-switch closed
@@ -553,6 +569,7 @@ private final class MockQBTCChainService: QBTCChainServiceClaimable, @unchecked 
     /// Default low threshold so the fixtures (≈3M+ confirmations against the
     /// mock tip) pass the gate. Override to exercise under-confirmed paths.
     var minConfirmationsHandler: @Sendable () async throws -> UInt32 = { 6 }
+    var processedHeight: UInt32 = 9_000_000
     private let lock = NSLock()
     private var _filterCallCount = 0
     private var _killSwitchCallCount = 0
@@ -573,7 +590,7 @@ private final class MockQBTCChainService: QBTCChainServiceClaimable, @unchecked 
         return _minConfirmationsCallCount
     }
 
-    func filterClaimable(_ utxos: [ClaimableUtxo]) async -> [ClaimableUtxo] {
+    func filterClaimable(_ utxos: [ClaimableUtxo]) async throws -> [ClaimableUtxo] {
         lock.withLock { _filterCallCount += 1 }
         return await filterHandler(utxos)
     }
@@ -588,16 +605,18 @@ private final class MockQBTCChainService: QBTCChainServiceClaimable, @unchecked 
         return try await minConfirmationsHandler()
     }
 
+    // swiftlint:disable:next async_without_await
+    func lastProcessedBlock() async throws -> UInt32 { processedHeight }
+
     /// Delegates to the real pure confirmation math so the gate behaviour
     /// under test matches production.
     func filterSufficientlyConfirmed(
         _ utxos: [ClaimableUtxo],
-        btcTipHeight: UInt32?,
+        processedHeight: UInt32,
         minConfirmations: UInt32
     ) -> [ClaimableUtxo] {
-        guard let btcTipHeight else { return utxos }
-        return utxos.filter {
-            QBTCChainService.confirmations(blockHeight: $0.blockHeight, tipHeight: btcTipHeight) >= minConfirmations
-        }
+        QBTCChainService().filterSufficientlyConfirmed(
+            utxos, processedHeight: processedHeight, minConfirmations: minConfirmations
+        )
     }
 }
