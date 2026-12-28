@@ -302,7 +302,7 @@ final class CustomRPCResolutionTests: XCTestCase {
             "https://osmosis-rest.publicnode.com"
         )
         // QBTC: the service config and the status poller share one REST host
-        XCTAssertEqual(Endpoint.qbtcRestBaseURL, "https://api.qbtc.net")
+        XCTAssertEqual(Endpoint.qbtcRestBaseURL, "https://rest.qbtc.net")
         XCTAssertEqual(Endpoint.qbtcProofServiceBaseURL, "https://proof-service.qbtc.net")
         XCTAssertEqual(
             CosmosServiceConfig(chain: .qbtc, resolver: noOverride).baseURL?.absoluteString,

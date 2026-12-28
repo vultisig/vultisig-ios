@@ -136,7 +136,7 @@ class Endpoint {
     /// `/qbtc/v1/params/{name}`, `/cosmos/tx/v1beta1/txs`. See `QBTCChainAPI`.
     /// `CosmosServiceConfig` and `CosmosTransactionStatusAPI` read it too, so
     /// every QBTC flow talks to the same host.
-    static let qbtcRestBaseURL = "https://api.qbtc.net"
+    static let qbtcRestBaseURL = "https://rest.qbtc.net"
 
     static let tronEvmServiceRpc = "https://api.vultisig.com/tron/jsonrpc"
     static let tronWalletApi = "https://api.vultisig.com/tron"
