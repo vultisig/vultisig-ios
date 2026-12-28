@@ -2,16 +2,11 @@
 //  BtcAddressType.swift
 //  VultisigApp
 //
-//  Bitcoin address types supported by the QBTC claim flow,
-//  and the ZK circuit each one maps to.
+//  Bitcoin address types the QBTC claim flow recognises, and which of
+//  them a claim can spend.
 //
 
 import Foundation
-
-enum BtcClaimCircuit {
-    case ecdsa
-    case schnorr
-}
 
 enum BtcAddressType {
     case p2pkh
@@ -20,12 +15,22 @@ enum BtcAddressType {
     case p2wsh
     case p2tr
 
-    var circuit: BtcClaimCircuit {
+    /// Whether a QBTC claim can spend this address type. The chain recovers
+    /// the claimed address's Hash160 from the BIP-137 signature's compressed
+    /// key, which only P2PKH and P2WPKH commit to directly.
+    var isClaimable: Bool {
+        claimSignatureKind != nil
+    }
+
+    /// The BIP-137 header kind a claim signature carries for this address.
+    var claimSignatureKind: BitcoinSignedMessage.AddressKind? {
         switch self {
-        case .p2pkh, .p2wpkh, .p2shP2wpkh, .p2wsh:
-            return .ecdsa
-        case .p2tr:
-            return .schnorr
+        case .p2pkh:
+            return .p2pkh
+        case .p2wpkh:
+            return .p2wpkh
+        case .p2shP2wpkh, .p2wsh, .p2tr:
+            return nil
         }
     }
 }

@@ -17,10 +17,8 @@ final class QBTCProofService {
         self.httpClient = httpClient
     }
 
-    /// Generates a PLONK proof of UTXO ownership. Long-running.
-    /// The returned hashes are byte-equal to what `QBTCClaimHashes.computeAll`
-    /// would produce — they MAY be used directly when assembling
-    /// `MsgClaimWithProof`.
+    /// Generates a PLONK proof of UTXO ownership. Long-running. Callers check
+    /// the response with `ClaimProofResponse.validate(against:)`.
     func generateProof(_ request: ClaimProofRequest) async throws -> ClaimProofResponse {
         logger.info("Requesting QBTC claim proof for \(request.utxos.count) UTXO(s)")
         let response = try await httpClient.request(

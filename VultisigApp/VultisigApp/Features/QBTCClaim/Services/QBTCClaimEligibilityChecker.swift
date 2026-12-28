@@ -9,9 +9,8 @@
 //  instead of being duplicated across the two chain-detail screens.
 //
 //  The pipeline mirrors `QBTCClaimViewModel.load()`: address-type guard,
-//  parallel kill-switch + UTXO fetch, the confirmation gate (hide UTXOs
-//  below `MinUtxoConfirmationBlocks`), then `filterClaimable` to drop
-//  already-claimed / not-indexed entries. Any failure that would prevent
+//  parallel kill-switch + UTXO fetch, registered entitlement lookup,
+//  then the processed-height confirmation gate. Any failure that would prevent
 //  a real claim from succeeding (kill-switch closed, unsupported address,
 //  network error) collapses to `.ineligible` so we don't lie to the user.
 //
@@ -36,42 +35,44 @@ protocol BlockchairServiceClaimable: Sendable {
 }
 
 protocol QBTCChainServiceClaimable: Sendable {
-    func filterClaimable(_ utxos: [ClaimableUtxo]) async -> [ClaimableUtxo]
+    func filterClaimable(_ utxos: [ClaimableUtxo]) async throws -> [ClaimableUtxo]
     func isClaimWithProofDisabled() async throws -> Bool
     func minUtxoConfirmationBlocks() async throws -> UInt32
+    func lastProcessedBlock() async throws -> UInt32
     func filterSufficientlyConfirmed(
         _ utxos: [ClaimableUtxo],
-        btcTipHeight: UInt32?,
+        processedHeight: UInt32,
         minConfirmations: UInt32
     ) -> [ClaimableUtxo]
 }
 
-private let confirmationGateLogger = Log.qbtc.other
+struct QBTCClaimEligibilityResult {
+    let utxos: [ClaimableUtxo]
+    let awaitingConfirmations: Bool
+}
 
 extension QBTCChainServiceClaimable {
-    /// Applies the confirmation gate. Fetches `MinUtxoConfirmationBlocks` and
-    /// drops under-confirmed UTXOs; on a param-fetch failure returns the input
-    /// unchanged (fail-open, consistent with `filterClaimable`).
-    ///
-    /// Shared by `QBTCClaimViewModel` (claim screen) and
-    /// `QBTCClaimEligibilityChecker` (banner / Claim-button pre-check) so the
-    /// two surfaces can't drift on what counts as sufficiently confirmed.
-    func confirmationGated(
-        _ utxos: [ClaimableUtxo],
-        btcTipHeight: UInt32?
-    ) async -> [ClaimableUtxo] {
-        guard !utxos.isEmpty else { return utxos }
-        do {
-            let minConfirmations = try await minUtxoConfirmationBlocks()
-            return filterSufficientlyConfirmed(
-                utxos,
-                btcTipHeight: btcTipHeight,
-                minConfirmations: minConfirmations
-            )
-        } catch {
-            confirmationGateLogger.warning("MinUtxoConfirmationBlocks fetch failed — skipping confirmation gate (fail-open): \(error.localizedDescription)")
-            return utxos
+    /// Both claim surfaces use QBTC's processed height, live threshold and
+    /// registered UTXO heights. Bitcoin discovery alone cannot establish maturity.
+    func eligibleUtxos(_ utxos: [ClaimableUtxo]) async throws -> QBTCClaimEligibilityResult {
+        guard !utxos.isEmpty else {
+            return QBTCClaimEligibilityResult(utxos: [], awaitingConfirmations: false)
         }
+        async let thresholdTask = minUtxoConfirmationBlocks()
+        async let heightTask = lastProcessedBlock()
+        let (threshold, height) = try await (thresholdTask, heightTask)
+        let registered = try await filterClaimable(utxos)
+        let ready = filterSufficientlyConfirmed(
+            registered, processedHeight: height, minConfirmations: threshold
+        )
+        // If no UTXO is registered yet, Bitcoin discovery still tells us
+        // whether to show the existing awaiting-confirmations message.
+        let awaitingConfirmations = ready.isEmpty && (
+            !registered.isEmpty || filterSufficientlyConfirmed(
+                utxos, processedHeight: height, minConfirmations: threshold
+            ).isEmpty
+        )
+        return QBTCClaimEligibilityResult(utxos: ready, awaitingConfirmations: awaitingConfirmations)
     }
 }
 
@@ -201,7 +202,9 @@ final class QBTCClaimEligibilityChecker: ObservableObject {
         // Address-type guard up front so we don't burn network calls on
         // P2TR / testnet — the claim flow rejects those at the same stage.
         do {
-            _ = try BtcAddressType.detect(address)
+            guard try BtcAddressType.detect(address).isClaimable else {
+                throw QBTCClaimMessageError.unsupportedAddressType(address)
+            }
         } catch {
             logger.debug("Address \(address, privacy: .public) rejected by BtcAddressType.detect: \(error.localizedDescription, privacy: .public)")
             return .ineligible
@@ -213,26 +216,25 @@ final class QBTCClaimEligibilityChecker: ObservableObject {
             address: address
         )
 
-        let killSwitchDisabled: Bool
         let fetched: QBTCClaimableUtxosResult
         do {
-            killSwitchDisabled = try await killSwitchTask
+            if try await killSwitchTask {
+                return .ineligible
+            }
             fetched = try await utxosTask
         } catch {
             logger.warning("Eligibility pipeline failed for \(address, privacy: .public): \(error.localizedDescription, privacy: .public) — treating as transient error")
             return .error
         }
 
-        if killSwitchDisabled {
-            return .ineligible
+        let filtered: [ClaimableUtxo]
+        do {
+            filtered = try await chainService.eligibleUtxos(fetched.utxos).utxos
+        } catch {
+            logger.warning("QBTC confirmation state unavailable: \(error.localizedDescription)")
+            return .error
         }
 
-        // Same confirmation gate as the claim screen so the banner / Claim
-        // button don't promise UTXOs the chain would reject as
-        // under-confirmed. Fail-open on a param-fetch error.
-        let confirmed = await chainService.confirmationGated(fetched.utxos, btcTipHeight: fetched.btcTipHeight)
-
-        let filtered = await chainService.filterClaimable(confirmed)
         if filtered.isEmpty {
             return .ineligible
         }

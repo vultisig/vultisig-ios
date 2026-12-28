@@ -9,8 +9,10 @@
 //  here instead of in `SigningGoldenMatrix`. `QBTCSignDirectCosignByteEqualityTests`
 //  already pins the vote/signDirect path against real Windows/SDK vectors;
 //  this fills the matching gap for an ordinary send, self-signed
-//  deterministically (same as every other chain's send golden — no live
-//  cross-platform corroboration is claimed here).
+//  deterministically. `testSendMatchesSDKCrossEncoderGolden` separately pins
+//  the SDK's cross-encoder MsgSend vector (ML-DSA-65 type URL, sign mode 1000).
+//  The send vectors were regenerated with cosmjs (see
+//  `fixtures/qbtc-voteweighted/README.md`) when QBTC moved to ML-DSA-65.
 //
 
 @testable import VultisigApp
@@ -59,7 +61,7 @@ final class QBTCSendGoldenTests: XCTestCase {
 
     func testSendPreSignedImageHash() throws {
         let hashes = try QBTCHelper.create().getPreSignedImageHash(keysignPayload: Self.makeSendPayload())
-        XCTAssertEqual(hashes, ["e71744b122c52878319cfe2bfd101cd6ac46549b96a96859c265a5acee9b3f50"])
+        XCTAssertEqual(hashes, ["4497cde26d89de7d50c213a4b988ca9b6f843327afbaf1636549010db1636f2b"])
     }
 
     func testSendSignedTransactionTxRaw() throws {
@@ -73,11 +75,69 @@ final class QBTCSendGoldenTests: XCTestCase {
             hash: DilithiumKeysignResponse(msg: hash, signature: Self.fakeSignatureHex)
         ]
         let result = try QBTCHelper.create().getSignedTransaction(keysignPayload: payload, signatures: signatures)
-        XCTAssertEqual(result.transactionHash, "BDE643649573AA72FE6702AAF7478F85C993421528FE0236831F7761E8358CF0")
+        XCTAssertEqual(result.transactionHash, "0B4BDDBEAC3AE7C760399EA453D91787CA0025B338641E5C85AD7897F4D25789")
         XCTAssertEqual(
             result.rawTransaction,
-            "{\"tx_bytes\":\"CpABCo0BChwvY29zbW9zLmJhbmsudjFiZXRhMS5Nc2dTZW5kEm0KK3FidGMxbG0wbXd2dDhwa255bWxyYXQzejJzbHJwejB1bjQ1Z2hwMWN4MXMSK3FidGMxM3ZwMjhrbWZ4M2t6bm11a3cyMGV2OGdmazh0eXl0NDJnY3FheXoaEQoEcWJ0YxIJMTAwMDAwMDAwEmAKSgpAChsvY29zbW9zLmNyeXB0by5tbGRzYS5QdWJLZXkSIQofOi8eDZyLemlYRzYlFA8ODQwLCgkIBwYFBAMCAQABAhIECgIIARgCEhIKDAoEcWJ0YxIENTAwMBDgpxIaQKurq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s=\",\"mode\":\"BROADCAST_MODE_SYNC\"}"
+            "{\"tx_bytes\":\"CpABCo0BChwvY29zbW9zLmJhbmsudjFiZXRhMS5Nc2dTZW5kEm0KK3FidGMxbG0wbXd2dDhwa255bWxyYXQzejJzbHJwejB1bjQ1Z2hwMWN4MXMSK3FidGMxM3ZwMjhrbWZ4M2t6bm11a3cyMGV2OGdmazh0eXl0NDJnY3FheXoaEQoEcWJ0YxIJMTAwMDAwMDAwEmMKTQpCCh0vY29zbW9zLmNyeXB0by5tbGRzYTY1LlB1YktleRIhCh86Lx4NnIt6aVhHNiUUDw4NDAsKCQgHBgUEAwIBAAECEgUKAwjoBxgCEhIKDAoEcWJ0YxIENTAwMBDgpxIaQKurq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s=\",\"mode\":\"BROADCAST_MODE_SYNC\"}"
         )
+    }
+
+    // MARK: - SDK cross-encoder golden
+
+    /// `testdata/cross-encoder-golden/qbtc-msgsend.json` in vultisig-sdk: a
+    /// MsgSend SignDoc pinned by two independent SDK encoders. Matching it here
+    /// proves iOS encodes the ML-DSA-65 type URL and sign mode 1000 exactly as
+    /// desktop and the SDK do, so a Secure Vault co-signs the same hash.
+    private enum SDKMsgSendGolden {
+        static let sender = "qbtc1sender0000000000000000000000000000000"
+        static let recipient = "qbtc1receiver000000000000000000000000000000"
+        static let pubKeyHex = String(repeating: "aa", count: 32)
+        static let signatureHex = String(repeating: "55", count: 64)
+        static let signDocSHA256Hex = "d28c2d04c2842a4232dab9d88be5c70b9fbf33a9130ef5ac1d849c4dd956ea0a"
+        static let serialized = "{\"tx_bytes\":\"Cp4BCokBChwvY29zbW9zLmJhbmsudjFiZXRhMS5Nc2dTZW5kEmkKKnFidGMxc2VuZGVyMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMBIrcWJ0YzFyZWNlaXZlcjAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMBoOCgRxYnRjEgYxMjM0NTYSEGNvbXBpbGVUeCBnb2xkZW4SZApOCkMKHS9jb3Ntb3MuY3J5cHRvLm1sZHNhNjUuUHViS2V5EiIKIKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqEgUKAwjoBxgDEhIKDAoEcWJ0YxIEMjUwMBDgpxIaQFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=\",\"mode\":\"BROADCAST_MODE_SYNC\"}"
+
+        static func payload() -> KeysignPayload {
+            let meta = CoinMeta(
+                chain: .qbtc, ticker: "QBTC", logo: "qbtc", decimals: 8,
+                priceProviderId: "", contractAddress: "", isNativeToken: true
+            )
+            return KeysignPayload(
+                coin: Coin(asset: meta, address: sender, hexPublicKey: pubKeyHex),
+                toAddress: recipient,
+                toAmount: 123_456,
+                chainSpecific: .Cosmos(accountNumber: 7, sequence: 3, gas: 2_500, transactionType: 0, ibcDenomTrace: nil, gasLimit: nil),
+                utxos: [],
+                memo: "compileTx golden",
+                swapPayload: nil,
+                approvePayload: nil,
+                vaultPubKeyECDSA: "",
+                vaultLocalPartyID: "iPhone-test",
+                libType: LibType.DKLS.toString(),
+                wasmExecuteContractPayload: nil,
+                tronTransferContractPayload: nil,
+                tronTriggerSmartContractPayload: nil,
+                tronTransferAssetContractPayload: nil,
+                qbtcClaimPayload: nil,
+                isQbtcClaim: false,
+                skipBroadcast: false,
+                signData: nil
+            )
+        }
+    }
+
+    func testSendMatchesSDKCrossEncoderGolden() throws {
+        let payload = SDKMsgSendGolden.payload()
+        let hashes = try QBTCHelper.create().getPreSignedImageHash(keysignPayload: payload)
+        XCTAssertEqual(hashes, [SDKMsgSendGolden.signDocSHA256Hex])
+
+        let signatures: [String: DilithiumKeysignResponse] = [
+            SDKMsgSendGolden.signDocSHA256Hex: DilithiumKeysignResponse(
+                msg: SDKMsgSendGolden.signDocSHA256Hex,
+                signature: SDKMsgSendGolden.signatureHex
+            )
+        ]
+        let result = try QBTCHelper.create().getSignedTransaction(keysignPayload: payload, signatures: signatures)
+        XCTAssertEqual(result.rawTransaction, SDKMsgSendGolden.serialized)
     }
 
     func testSendPreSignedImageHashIsDeterministic() throws {
@@ -100,7 +160,7 @@ final class QBTCSendGoldenTests: XCTestCase {
         // The synthetic TxRaw pins fee.amount = 750 qbtc base units and gas_limit = 300000.
         XCTAssertEqual(
             result.rawTransaction,
-            "{\"tx_bytes\":\"CpABCo0BChwvY29zbW9zLmJhbmsudjFiZXRhMS5Nc2dTZW5kEm0KK3FidGMxbG0wbXd2dDhwa255bWxyYXQzejJzbHJwejB1bjQ1Z2hwMWN4MXMSK3FidGMxM3ZwMjhrbWZ4M2t6bm11a3cyMGV2OGdmazh0eXl0NDJnY3FheXoaEQoEcWJ0YxIJMTAwMDAwMDAwEl8KSgpAChsvY29zbW9zLmNyeXB0by5tbGRzYS5QdWJLZXkSIQofOi8eDZyLemlYRzYlFA8ODQwLCgkIBwYFBAMCAQABAhIECgIIARgCEhEKCwoEcWJ0YxIDNzUwEOCnEhpAq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqw==\",\"mode\":\"BROADCAST_MODE_SYNC\"}"
+            "{\"tx_bytes\":\"CpABCo0BChwvY29zbW9zLmJhbmsudjFiZXRhMS5Nc2dTZW5kEm0KK3FidGMxbG0wbXd2dDhwa255bWxyYXQzejJzbHJwejB1bjQ1Z2hwMWN4MXMSK3FidGMxM3ZwMjhrbWZ4M2t6bm11a3cyMGV2OGdmazh0eXl0NDJnY3FheXoaEQoEcWJ0YxIJMTAwMDAwMDAwEmIKTQpCCh0vY29zbW9zLmNyeXB0by5tbGRzYTY1LlB1YktleRIhCh86Lx4NnIt6aVhHNiUUDw4NDAsKCQgHBgUEAwIBAAECEgUKAwjoBxgCEhEKCwoEcWJ0YxIDNzUwEOCnEhpAq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6urqw==\",\"mode\":\"BROADCAST_MODE_SYNC\"}"
         )
     }
 }

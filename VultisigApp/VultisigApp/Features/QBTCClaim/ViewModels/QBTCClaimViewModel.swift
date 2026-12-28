@@ -195,7 +195,7 @@ final class QBTCClaimViewModel: ObservableObject {
         // they're derived in-memory from the vault's keys when missing, so
         // a quantum vault can claim regardless of which chains it has
         // added. Only a genuine derivation failure (a non-quantum vault
-        // lacking the MLDSA-65 key for QBTC) still blocks.
+        // lacking the ML-DSA-65 key for QBTC) still blocks.
         let coins: QBTCClaimCoinResolver.Coins
         do {
             coins = try coinResolver.resolve(vault: vault)
@@ -212,7 +212,9 @@ final class QBTCClaimViewModel: ObservableObject {
         // Address-type guard — reject P2TR/testnet now rather than at
         // proof-service time.
         do {
-            _ = try BtcAddressType.detect(btcCoin.address)
+            guard try BtcAddressType.detect(btcCoin.address).isClaimable else {
+                throw QBTCClaimMessageError.unsupportedAddressType(btcCoin.address)
+            }
         } catch {
             state = .blocked(reason: .unsupportedBtcAddress(detail: error.localizedDescription))
             return
@@ -222,13 +224,12 @@ final class QBTCClaimViewModel: ObservableObject {
         async let utxosTask = fetchUtxos(btcCoin: btcCoin)
 
         do {
-            let (disabled, fetchedUtxos) = try await (killSwitchTask, utxosTask)
-
-            if disabled {
+            if try await killSwitchTask {
                 state = .blocked(reason: .killSwitchClosed)
                 return
             }
 
+            let fetchedUtxos = try await utxosTask
             self.utxos = fetchedUtxos.utxos
             // Reconcile selection against the freshly fetched set so a
             // reload that drops UTXOs doesn't leave stale ids selected.
@@ -369,25 +370,11 @@ final class QBTCClaimViewModel: ObservableObject {
         )
         let blockchairUtxos = result.utxos
 
-        // Confirmation gate: the chain only accepts a claim once the UTXO has
-        // `MinUtxoConfirmationBlocks` BTC confirmations, so hide UTXOs below
-        // that threshold (the user would otherwise pick one and have the
-        // broadcast fail with "no valid claimable UTXOs found"). Fail-open if
-        // the param fetch fails — hiding a genuinely-confirmed UTXO over a
-        // transient param error is worse UX than letting the chain reject it.
-        let confirmed = await chainService.confirmationGated(blockchairUtxos, btcTipHeight: result.btcTipHeight)
-
-        // Drop already-claimed (entitled_amount=0) and not-yet-indexed (404)
-        // entries before showing them to the user. Fails open on transient
-        // chain errors — see `QBTCChainService.filterClaimable`.
-        let filtered = await chainService.filterClaimable(confirmed)
-        if filtered.count != blockchairUtxos.count {
-            logger.debug("Filtered QBTC UTXOs: blockchair=\(blockchairUtxos.count, privacy: .public) confirmed=\(confirmed.count, privacy: .public) claimable=\(filtered.count, privacy: .public)")
-        }
-        // The list is empty *purely* because of confirmations when there were
-        // raw UTXOs but the confirmation gate removed all of them.
-        let emptiedByConfirmationGate = !blockchairUtxos.isEmpty && confirmed.isEmpty
-        return FetchedUtxos(utxos: filtered, emptiedByConfirmationGate: emptiedByConfirmationGate)
+        let eligible = try await chainService.eligibleUtxos(blockchairUtxos)
+        return FetchedUtxos(
+            utxos: eligible.utxos,
+            emptiedByConfirmationGate: eligible.awaitingConfirmations
+        )
     }
 
     // MARK: - Snapshot test seeding

@@ -110,7 +110,8 @@ struct AppMigrationService {
             RemoveKujiraMigration(),
             RemoveKujiraMigration(chain: .blast, version: 7),
             SuiSendDecimalsMigration(),
-            RemoveLegacyMLDSACoinsMigration()
+            RemoveLegacyMLDSACoinsMigration(),
+            QBTCAddressRederivationMigration()
         ]
     }
 }

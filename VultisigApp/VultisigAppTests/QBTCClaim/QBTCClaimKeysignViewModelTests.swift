@@ -49,8 +49,10 @@ final class QBTCClaimKeysignViewModelTests: XCTestCase {
         ClaimableUtxo(txid: String(repeating: "aa", count: 32), vout: 0, amount: 50_000, blockHeight: nil)
     ]
 
+    private static let txHash = String(repeating: "DEADBEEF", count: 8)
+
     private static let result = QBTCClaimRunResult(
-        txHashHex: "DEADBEEF",
+        txHashHex: txHash,
         totalSatsClaimed: 50_000
     )
 
@@ -61,27 +63,12 @@ final class QBTCClaimKeysignViewModelTests: XCTestCase {
         {
             QBTCClaimOrchestrator(
                 generateProof: { _ in
-                    // Echo the locally-computed hashes back so the
-                    // orchestrator's hash-mismatch guard passes.
-                    let hashes = try QBTCClaimHashes.computeAll(
-                        btcAddress: "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa",
-                        // swiftlint:disable:next force_unwrapping
-                        compressedPubkey: Data(hexString: validPubkeyHex)!,
-                        qbtcAddress: "qbtc1abc",
-                        chainId: QBTCClaimConfig.chainId
-                    )
-                    return ClaimProofResponse(
-                        proof: String(repeating: "ff", count: 200),
-                        messageHash: hashes.messageHash.toHexString(),
-                        addressHash: hashes.addressHash.toHexString(),
-                        qbtcAddressHash: hashes.qbtcAddressHash.toHexString(),
-                        utxos: QBTCClaimKeysignViewModelTests.utxos.map { ClaimProofResponseUtxo(txid: $0.txid) },
-                        claimerAddress: "qbtc1abc",
-                        txHash: "DEADBEEF"
-                    )
+                    // A broadcast-only response: the service returns just
+                    // the tx hash, which the orchestrator accepts.
+                    ClaimProofResponse(txHash: txHash)
                 },
                 runBtcRound: { _ in
-                    QBTCClaimBtcRoundResult(rHex: "01", sHex: "02")
+                    QBTCClaimBtcRoundResult(rHex: "01", sHex: "02", recoveryID: "00")
                 }
             )
         }
@@ -96,7 +83,7 @@ final class QBTCClaimKeysignViewModelTests: XCTestCase {
             return QBTCClaimOrchestrator(
                 generateProof: { _ in throw StubError(message: message) },
                 runBtcRound: { _ in
-                    QBTCClaimBtcRoundResult(rHex: "01", sHex: "02")
+                    QBTCClaimBtcRoundResult(rHex: "01", sHex: "02", recoveryID: "00")
                 }
             )
         }
@@ -118,7 +105,7 @@ final class QBTCClaimKeysignViewModelTests: XCTestCase {
 
         await viewModel.run()
 
-        XCTAssertEqual(viewModel.runResult?.txHashHex, "DEADBEEF")
+        XCTAssertEqual(viewModel.runResult?.txHashHex, Self.txHash)
         XCTAssertFalse(viewModel.isError)
         XCTAssertNil(viewModel.errorTitle)
     }
@@ -152,7 +139,7 @@ final class QBTCClaimKeysignViewModelTests: XCTestCase {
                 }
                 return QBTCClaimOrchestrator(
                     generateProof: { _ in throw StubError() },
-                    runBtcRound: { _ in QBTCClaimBtcRoundResult(rHex: "01", sHex: "02") }
+                    runBtcRound: { _ in QBTCClaimBtcRoundResult(rHex: "01", sHex: "02", recoveryID: "00") }
                 )
             }
             return Self.makeSuccessOrchestratorFactory()()
@@ -173,7 +160,7 @@ final class QBTCClaimKeysignViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.isError)
 
         await viewModel.retry()
-        XCTAssertEqual(viewModel.runResult?.txHashHex, "DEADBEEF")
+        XCTAssertEqual(viewModel.runResult?.txHashHex, Self.txHash)
         XCTAssertFalse(viewModel.isError)
         XCTAssertNil(viewModel.errorTitle)
         XCTAssertEqual(callCount, 2)

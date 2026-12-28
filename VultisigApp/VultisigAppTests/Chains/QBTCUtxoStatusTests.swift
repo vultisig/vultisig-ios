@@ -5,8 +5,7 @@
 //  Tests for the per-UTXO chain-state filter that drops already-claimed
 //  and not-yet-indexed UTXOs from the selection screen. Covers all three
 //  documented response shapes (claimable / claimed / 404), plus the
-//  fail-open path so a transient chain blip doesn't hide a UTXO the user
-//  can see in their BTC wallet.
+//  transient failure path.
 //
 
 @testable import VultisigApp
@@ -28,7 +27,7 @@ final class QBTCUtxoStatusTests: XCTestCase {
 
         let status = try await service.fetchUtxoStatus(txid: Self.txid1, vout: 0)
 
-        XCTAssertEqual(status, .claimable(entitledAmount: 100_000))
+        XCTAssertEqual(status, .claimable(entitledAmount: 100_000, blockHeight: 0))
     }
 
     func testFetchUtxoStatusReportsClaimedWhenEntitledAmountIsZero() async throws {
@@ -54,9 +53,27 @@ final class QBTCUtxoStatusTests: XCTestCase {
         XCTAssertEqual(status, .notIndexed)
     }
 
+    func testFetchUtxoStatusUsesRegisteredBlockHeight() async throws {
+        let json = #"{"utxo":{"txid":"\#(Self.txid1)","entitled_amount":"100000","block_height":"981000"}}"#
+        let service = QBTCChainService(httpClient: MockUtxoHTTPClient(routes: [
+            "/qbtc/v1/utxo/\(Self.txid1)/0": .ok(body: json)
+        ]))
+        let status = try await service.fetchUtxoStatus(txid: Self.txid1, vout: 0)
+        XCTAssertEqual(status, .claimable(entitledAmount: 100_000, blockHeight: 981_000))
+    }
+
+    func testFetchUtxoStatusRecognizesGatewayNotIndexedError() async throws {
+        let body = #"{"code":2,"message":"UTXO not found: txid=\#(Self.txid1) vout=0"}"#
+        let service = QBTCChainService(httpClient: MockUtxoHTTPClient(routes: [
+            "/qbtc/v1/utxo/\(Self.txid1)/0": .failure(HTTPError.statusCode(500, Data(body.utf8)))
+        ]))
+        let status = try await service.fetchUtxoStatus(txid: Self.txid1, vout: 0)
+        XCTAssertEqual(status, .notIndexed)
+    }
+
     // MARK: - filterClaimable
 
-    func testFilterClaimableDropsClaimedAndNotIndexed() async {
+    func testFilterClaimableDropsClaimedAndNotIndexed() async throws {
         let utxos = [
             ClaimableUtxo(txid: Self.txid1, vout: 0, amount: 100_000, blockHeight: nil), // claimable
             ClaimableUtxo(txid: Self.txid2, vout: 1, amount: 200_000, blockHeight: nil), // claimed
@@ -69,14 +86,14 @@ final class QBTCUtxoStatusTests: XCTestCase {
         ])
         let service = QBTCChainService(httpClient: mock)
 
-        let filtered = await service.filterClaimable(utxos)
+        let filtered = try await service.filterClaimable(utxos)
 
         XCTAssertEqual(filtered.count, 1)
         XCTAssertEqual(filtered[0].txid, Self.txid1)
         XCTAssertEqual(filtered[0].vout, 0)
     }
 
-    func testFilterClaimableReplacesAmountWithEntitledAmount() async {
+    func testFilterClaimableReplacesAmountWithEntitledAmount() async throws {
         // Blockchair reports 500_000; chain says only 400_000 is entitled.
         // The total in the UI must reflect what the chain will mint, so we
         // overwrite the amount on the way through.
@@ -86,39 +103,26 @@ final class QBTCUtxoStatusTests: XCTestCase {
         ])
         let service = QBTCChainService(httpClient: mock)
 
-        let filtered = await service.filterClaimable(utxos)
+        let filtered = try await service.filterClaimable(utxos)
 
         XCTAssertEqual(filtered.count, 1)
         XCTAssertEqual(filtered[0].amount, 400_000)
     }
 
-    func testFilterClaimableFailsOpenOnTransientError() async {
-        // 5xx / decode errors must NOT hide the UTXO — better to let the
-        // user attempt the claim than drop something they can see in their
-        // BTC wallet because of a flaky chain RPC.
-        let utxos = [
-            ClaimableUtxo(txid: Self.txid1, vout: 0, amount: 100_000, blockHeight: nil),
-            ClaimableUtxo(txid: Self.txid2, vout: 1, amount: 200_000, blockHeight: nil)
-        ]
+    func testFilterClaimableThrowsOnTransientError() async {
+        let utxo = ClaimableUtxo(txid: Self.txid1, vout: 0, amount: 100_000, blockHeight: 1)
         let mock = MockUtxoHTTPClient(routes: [
-            "/qbtc/v1/utxo/\(Self.txid1)/0": .ok(body: #"{"utxo":{"txid":"\#(Self.txid1)","entitled_amount":"100000"}}"#),
-            "/qbtc/v1/utxo/\(Self.txid2)/1": .failure(MockError.boom)
+            "/qbtc/v1/utxo/\(Self.txid1)/0": .failure(MockError.boom)
         ])
-        let service = QBTCChainService(httpClient: mock)
-
-        let filtered = await service.filterClaimable(utxos)
-
-        XCTAssertEqual(filtered.count, 2)
-        // First entry: chain confirmed claimable, amount unchanged here.
-        XCTAssertEqual(filtered[0].txid, Self.txid1)
-        XCTAssertEqual(filtered[0].amount, 100_000)
-        // Second entry: chain query failed — fail-open keeps the original
-        // blockchair amount untouched.
-        XCTAssertEqual(filtered[1].txid, Self.txid2)
-        XCTAssertEqual(filtered[1].amount, 200_000)
+        do {
+            _ = try await QBTCChainService(httpClient: mock).filterClaimable([utxo])
+            XCTFail("Unverified UTXOs must not become eligible")
+        } catch {
+            // A transient failure surfaces as a retryable load error.
+        }
     }
 
-    func testFilterClaimablePreservesInputOrder() async {
+    func testFilterClaimablePreservesInputOrder() async throws {
         // Parallel TaskGroup completion order is non-deterministic; the
         // collector must restore input order so the UI doesn't shuffle.
         let utxos = (0..<5).map { i in
@@ -133,14 +137,14 @@ final class QBTCUtxoStatusTests: XCTestCase {
         }
         let service = QBTCChainService(httpClient: MockUtxoHTTPClient(routes: routes))
 
-        let filtered = await service.filterClaimable(utxos)
+        let filtered = try await service.filterClaimable(utxos)
 
         XCTAssertEqual(filtered.map(\.txid), utxos.map(\.txid))
     }
 
-    func testFilterClaimableHandlesEmptyInput() async {
+    func testFilterClaimableHandlesEmptyInput() async throws {
         let service = QBTCChainService(httpClient: MockUtxoHTTPClient(routes: [:]))
-        let filtered = await service.filterClaimable([])
+        let filtered = try await service.filterClaimable([])
         XCTAssertEqual(filtered, [])
     }
 }

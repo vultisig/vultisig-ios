@@ -16,6 +16,7 @@ import Foundation
 
 enum QBTCChainAPI {
     case params(name: String)
+    case lastProcessedBlock
     /// Per-UTXO chain-state lookup. Used by the selection screen to drop
     /// already-claimed (`entitled_amount=0`) and not-indexed (404) UTXOs
     /// before the user picks them.
@@ -52,6 +53,8 @@ extension QBTCChainAPI: TargetType {
         switch self {
         case .params(let name):
             return "/qbtc/v1/params/\(name)"
+        case .lastProcessedBlock:
+            return "/qbtc/v1/last_processed_block"
         case .utxo(let txid, let vout):
             return "/qbtc/v1/utxo/\(txid)/\(vout)"
         case .govProposals:
@@ -91,7 +94,7 @@ extension QBTCChainAPI: TargetType {
         switch self {
         case .utxo, .govVote:
             return .customCodes(Array(200...299) + [404])
-        case .params, .govProposals, .govProposal, .govTally, .govParams:
+        case .params, .lastProcessedBlock, .govProposals, .govProposal, .govTally, .govParams:
             return .successCodes
         }
     }

@@ -57,6 +57,6 @@ final class QBTCClaimSecureVaultRoundDriver {
         guard let sig = signatures[input.messageHashHex] else {
             throw QBTCClaimRoundError.signatureMissing(input.messageHashHex)
         }
-        return QBTCClaimBtcRoundResult(rHex: sig.r, sHex: sig.s)
+        return QBTCClaimBtcRoundResult(rHex: sig.r, sHex: sig.s, recoveryID: sig.recoveryID)
     }
 }
